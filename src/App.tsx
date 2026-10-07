@@ -1,3 +1,3341 @@
+import { useEffect, useRef, useState } from "react"
+import type { FormEvent, ReactNode } from "react"
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  Icon,
+  IconButton,
+  PageTitle,
+  SectionTitle,
+  Segments,
+  Toggle,
+} from "./components/ui"
+import EquipmentArt from "./components/EquipmentArt"
+import {
+  exportCSV,
+  exportPDF,
+  itemById,
+  items,
+  loadStore,
+  machines,
+  users,
+} from "./data"
+import type { Approval, Event, Holding, Item, Store, Task, User } from "./data"
+import appIcon from "./imports/IOVend_App_Icon_1024.png"
+
+interface ItemSheet {
+  type: "item"
+  item: Item
+}
+interface MachineSheet {
+  type: "machine"
+  machineId: string
+}
+interface AccessSheet {
+  type: "access"
+  ids: string[]
+  stage: number
+  machineId: string
+}
+interface ReturnSheet {
+  type: "return"
+  holding: Holding
+  stage: number
+}
+interface ApprovalSheet {
+  type: "approval"
+  approval: Approval
+}
+interface TaskSheet {
+  type: "task"
+  task: Task
+  stage: number
+}
+interface EventSheet {
+  type: "event"
+  event: Event
+}
+interface SettingsSheet {
+  type: "settings"
+  section: string
+}
+type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalSheet | TaskSheet | EventSheet | SettingsSheet | {
+  type: "pick" | "notifications" | "forgot"
+} | null
+
+const employeeNav = [
+  { id: "home", icon: "home", label: "Home" },
+  { id: "find", icon: "search", label: "Find" },
+  { id: "equipment", icon: "tools", label: "My equipment" },
+  { id: "activity", icon: "activity", label: "Activity" },
+  { id: "profile", icon: "user", label: "Profile" },
+]
+const adminNav = [
+  { id: "home", icon: "grid", label: "Overview" },
+  { id: "approvals", icon: "shield", label: "Approvals" },
+  { id: "machines", icon: "machine", label: "Machines" },
+  { id: "reports", icon: "report", label: "Reports" },
+  { id: "profile", icon: "user", label: "Profile" },
+]
+const auditorNav = [
+  { id: "home", icon: "grid", label: "Overview" },
+  { id: "audit", icon: "search", label: "Audit" },
+  { id: "reports", icon: "report", label: "Reports" },
+  { id: "activity", icon: "activity", label: "Activity" },
+  { id: "profile", icon: "user", label: "Profile" },
+]
+const restockerNav = [
+  { id: "home", icon: "list", label: "Tasks" },
+  { id: "machines", icon: "machine", label: "Machines" },
+  { id: "activity", icon: "activity", label: "Activity" },
+  { id: "profile", icon: "user", label: "Profile" },
+]
+
+function getSession() {
+  try {
+    return (
+      users.find((u) => u.rfid === sessionStorage.getItem("iov-user")) || null
+    )
+  } catch {
+    return null
+  }
+}
+
+function Brand({ light = false }: { light?: boolean }) {
+  return (
+    <div className={`brand ${light ? "brand-light" : ""}`}>
+      <img src={appIcon} alt="" />
+      <span>
+        io<span className="brand-vend">Vend</span>
+        <span className="brand-period">.</span>
+      </span>
+    </div>
+  )
+}
+
 export default function App() {
-  return <div className="min-h-screen flex items-center justify-center"></div>
+  const [user, setUser] = useState<User | null>(getSession)
+  const [splash, setSplash] = useState(!user)
+  const [store, setStore] = useState<Store>(loadStore)
+  const [page, setPage] = useState(
+    () => window.location.hash.slice(1) || "home",
+  )
+  const [sheet, setSheet] = useState<Sheet>(null)
+  const [toast, setToast] = useState("")
+  const [online, setOnline] = useState(navigator.onLine)
+  const [manualOffline, setManualOffline] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [query, setQuery] = useState("")
+  const [category, setCategory] = useState("All")
+  const [findMode, setFindMode] = useState("Equipment")
+  const [equipmentTab, setEquipmentTab] = useState("With you")
+  const [activityFilter, setActivityFilter] = useState("All")
+  const [approvalFilter, setApprovalFilter] = useState("Pending")
+  const [availableOnly, setAvailableOnly] = useState(false)
+  const [facility, setFacility] = useState("All facilities")
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [condition, setCondition] = useState("Good")
+  const [selectedMachine, setSelectedMachine] = useState(machines[0].id)
+  const [reason, setReason] = useState("")
+  const [quantity, setQuantity] = useState("")
+  const [discrepancy, setDiscrepancy] = useState("")
+  const [notificationPrefs, setNotificationPrefs] = useState({
+    returns: true,
+    reservations: true,
+    operations: true,
+  })
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [reportPeriod, setReportPeriod] = useState("Today")
+  const [alertsRead, setAlertsRead] = useState(false)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const offline = !online || manualOffline
+  const employee = user?.role === "Employee" || user?.role === "Kiosk Employee"
+  const isAdmin = user?.role === "Company Admin"
+  const isAuditor = user?.role === "Auditor"
+  const isRestocker = user?.role === "Restocker"
+  const desktopOnly =
+    user?.role === "Super Admin" || user?.role === "Maintenance"
+  const nav = employee
+    ? employeeNav
+    : isAdmin
+      ? adminNav
+      : isAuditor
+        ? auditorNav
+        : isRestocker
+          ? restockerNav
+          : [employeeNav[0], employeeNav[4]]
+  const owns = (record: { userId?: string }) =>
+    (record.userId || "RFID-EMP-001") === user?.rfid
+  const myHoldings = store.holdings.filter(owns)
+  const myPicks = store.pickList.filter(owns)
+  const current = myHoldings.filter((h) => h.state === "Current")
+  const reserved = myHoldings.filter((h) => h.state === "Reserved")
+  const due = current.filter((h) => h.due.startsWith("Today"))
+  const pending = store.approvals.filter((a) => a.status === "Pending")
+  const authorizedFor = (item: Item) =>
+    !item.restricted ||
+    store.approvals.some(
+      (a) =>
+        a.name === user?.name &&
+        a.itemId === item.id &&
+        a.status === "Approved",
+    )
+  const personalEvents = store.events.filter((e) => e.user === user?.name)
+  const roleEvents = employee || isRestocker ? personalEvents : store.events
+  const visibleEvents = roleEvents.filter(
+    (e) =>
+      (activityFilter === "All" || `${e.kind}s` === activityFilter) &&
+      (!query ||
+        `${itemById(e.itemId).name} ${e.id} ${e.machine} ${e.user}`
+          .toLowerCase()
+          .includes(query.toLowerCase())),
+  )
+
+  useEffect(() => {
+    if (!user) return
+    const followRoute = () => {
+      const route = window.location.hash.slice(1)
+      const destination = nav.some((tab) => tab.id === route) ? route : "home"
+      setPage(destination)
+      setSheet(null)
+      setQuery("")
+      document
+        .querySelector(".app-scroll")
+        ?.scrollTo({ top: 0, behavior: "instant" })
+    }
+    followRoute()
+    window.addEventListener("hashchange", followRoute)
+    return () => window.removeEventListener("hashchange", followRoute)
+  }, [user?.rfid])
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSplash(false), 1100)
+    return () => clearTimeout(timer)
+  }, [])
+  useEffect(() => {
+    try {
+      localStorage.setItem("iov-workspace-v1", JSON.stringify(store))
+    } catch {
+      /* Session state remains available if persistence is blocked. */
+    }
+  }, [store])
+  useEffect(() => {
+    const handleOnline = () => {
+      setOnline(true)
+      setSyncing(true)
+      setTimeout(() => setSyncing(false), 1800)
+    }
+    const handleOffline = () => setOnline(false)
+    window.addEventListener("online", handleOnline)
+    window.addEventListener("offline", handleOffline)
+    return () => {
+      window.removeEventListener("online", handleOnline)
+      window.removeEventListener("offline", handleOffline)
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", reducedMotion)
+    return () => document.documentElement.classList.remove("reduce-motion")
+  }, [reducedMotion])
+  useEffect(() => {
+    if (!sheet) return
+    const previous = document.activeElement as HTMLElement | null
+    const modal = document.querySelector<HTMLElement>(".sheet")
+    const focusable = () =>
+      Array.from(
+        modal?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled),input,select,textarea,[tabindex="0"]',
+        ) || [],
+      )
+    focusable()[0]?.focus()
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheet(null)
+      if (event.key === "Tab") {
+        const controls = focusable()
+        const first = controls[0],
+          last = controls[controls.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last?.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first?.focus()
+        }
+      }
+    }
+    document.addEventListener("keydown", key)
+    return () => {
+      document.removeEventListener("keydown", key)
+      previous?.focus()
+    }
+  }, [sheet?.type])
+
+  function notify(text: string) {
+    setToast(text)
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(""), 3800)
+  }
+  function navigate(next: string) {
+    window.location.hash = next
+    setPage(next)
+    setQuery("")
+    setActivityFilter("All")
+    document
+      .querySelector(".app-scroll")
+      ?.scrollTo({ top: 0, behavior: "instant" })
+  }
+  function requireOnline() {
+    if (offline) {
+      notify("You’re offline. Reconnect to complete this action.")
+      return false
+    }
+    return true
+  }
+  function signIn(next: User) {
+    window.history.replaceState(null, "", "#home")
+    setUser(next)
+    setPage("home")
+    setSplash(true)
+    try {
+      sessionStorage.setItem("iov-user", next.rfid)
+    } catch {
+      /* The current session still works without storage. */
+    }
+    setTimeout(() => setSplash(false), 1000)
+  }
+  function signOut() {
+    window.history.replaceState(null, "", "#sign-in")
+    try {
+      sessionStorage.removeItem("iov-user")
+    } catch {
+      /* Clear the in-memory session as well. */
+    }
+    setUser(null)
+    setSheet(null)
+    setPage("home")
+    setManualOffline(false)
+  }
+  function newEvent(
+    kind: Event["kind"],
+    itemId: string,
+    machine: string,
+    outcome: string,
+  ): Event {
+    return {
+      id: `TX-${Date.now().toString().slice(-7)}`,
+      kind,
+      itemId,
+      machine,
+      outcome,
+      time: "Today · Just now",
+      user: user!.name,
+    }
+  }
+  function addPick(item: Item) {
+    if (!employee || !authorizedFor(item) || !item.stock) return
+    const existing = myPicks.find((p) => p.itemId === item.id)
+    if (existing && existing.quantity >= item.stock) {
+      notify("You’ve reached the available quantity.")
+      return
+    }
+    setStore((s) => ({
+      ...s,
+      pickList: existing
+        ? s.pickList.map((p) =>
+            owns(p) && p.itemId === item.id
+              ? { ...p, quantity: p.quantity + 1 }
+              : p,
+          )
+        : [...s.pickList, { itemId: item.id, quantity: 1, userId: user!.rfid }],
+    }))
+    notify(`${item.name} added to your pick list`)
+    setSheet(null)
+  }
+  function reservePicks() {
+    if (!employee || !myPicks.length || !requireOnline()) return
+    const chosen = machines.find((m) => m.id === selectedMachine)!
+    if (chosen.status !== "Online") return
+    const ids = myPicks.map((p) => p.itemId)
+    const until = new Date(Date.now() + 30 * 60000).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    const holdings: Holding[] = myPicks.flatMap((p) =>
+      Array.from({ length: p.quantity }, (_, i) => ({
+        id: `H-${Date.now()}-${p.itemId}-${i}`,
+        itemId: p.itemId,
+        state: "Reserved",
+        due: `Until ${until} today`,
+        machine: selectedMachine,
+        userId: user!.rfid,
+      })),
+    )
+    setStore((s) => ({
+      ...s,
+      holdings: [...s.holdings, ...holdings],
+      pickList: s.pickList.filter((p) => !owns(p)),
+      events: [
+        ...ids.map((id) =>
+          newEvent(
+            "Reservation",
+            id,
+            selectedMachine,
+            "Reserved for 30 minutes",
+          ),
+        ),
+        ...s.events,
+      ],
+    }))
+    setSheet({
+      type: "access",
+      ids: holdings.map((h) => h.id),
+      stage: 0,
+      machineId: selectedMachine,
+    })
+  }
+  function confirmPick(ids: string[], machineId: string) {
+    if (!employee || !requireOnline()) return
+    const records = store.holdings.filter(
+      (h) => ids.includes(h.id) && owns(h) && h.state === "Reserved",
+    )
+    setStore((s) => ({
+      ...s,
+      holdings: s.holdings.map((h) =>
+        records.some((r) => r.id === h.id)
+          ? {
+              ...h,
+              state: "Current",
+              due:
+                h.itemId === "gloves"
+                  ? "Consumable · No return needed"
+                  : "Tomorrow, 14:00",
+            }
+          : h,
+      ),
+      events: [
+        ...records.map((h) =>
+          newEvent("Pick", h.itemId, machineId, "Kiosk pickup confirmed"),
+        ),
+        ...s.events,
+      ],
+    }))
+    setSheet(null)
+    navigate("equipment")
+    setEquipmentTab("With you")
+    notify("Kiosk pickup confirmed. Your equipment is up to date.")
+  }
+  function confirmReturn(holding: Holding) {
+    if (!employee || !owns(holding) || !requireOnline()) return
+    setStore((s) => ({
+      ...s,
+      holdings: s.holdings.map((h) =>
+        h.id === holding.id
+          ? {
+              ...h,
+              state: "Returned",
+              condition,
+              machine: selectedMachine,
+              due: "Returned today",
+            }
+          : h,
+      ),
+      events: [
+        newEvent(
+          "Return",
+          holding.itemId,
+          selectedMachine,
+          condition === "Good"
+            ? "Good condition"
+            : `${condition} · Inspection required`,
+        ),
+        ...s.events,
+      ],
+    }))
+    setSheet(null)
+    notify(
+      condition === "Good"
+        ? "Return recorded. Thank you for keeping things moving."
+        : "Return recorded. Equipment has been flagged for inspection.",
+    )
+  }
+  function decideApproval(approval: Approval, status: Approval["status"]) {
+    if (!isAdmin || !requireOnline()) return
+    if (status === "Rejected" && reason.trim().length < 5) {
+      notify("Add a short reason before rejecting this request.")
+      return
+    }
+    setStore((s) => ({
+      ...s,
+      approvals: s.approvals.map((a) =>
+        a.id === approval.id
+          ? { ...a, status, reason: status === "Rejected" ? reason : a.reason }
+          : a,
+      ),
+      events: [
+        newEvent("Approval", approval.itemId, machines[0].id, status),
+        ...s.events,
+      ],
+    }))
+    setSheet(null)
+    setReason("")
+    notify(`Request ${status.toLowerCase()}. The requester will be notified.`)
+  }
+  function completeTask(task: Task) {
+    if (!isRestocker || !requireOnline()) return
+    const count = Number(quantity)
+    if (!quantity || !Number.isInteger(count) || count < 0 || count > 1000) {
+      notify("Enter a valid replenishment quantity.")
+      return
+    }
+    if (count !== task.target - task.current && discrepancy.trim().length < 5) {
+      notify("Explain the quantity discrepancy before completing.")
+      return
+    }
+    setStore((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === task.id
+          ? {
+              ...t,
+              status: "Complete",
+              current: t.current + count,
+              discrepancy: discrepancy || undefined,
+            }
+          : t,
+      ),
+      events: [
+        newEvent(
+          "Restock",
+          task.itemId,
+          task.machine,
+          `${count} units replenished${
+            discrepancy ? " · Discrepancy reported" : ""
+          }`,
+        ),
+        ...s.events,
+      ],
+    }))
+    setSheet(null)
+    setQuantity("")
+    setDiscrepancy("")
+    notify("Replenishment verified and recorded.")
+  }
+  function startReturn(holding: Holding) {
+    setSelectedMachine(holding.machine)
+    setCondition("Good")
+    setSheet({ type: "return", holding, stage: 0 })
+  }
+  function openApproval(approval: Approval) {
+    setReason("")
+    setSheet({ type: "approval", approval })
+  }
+  function machineList() {
+    const filtered = machines.filter(
+      (m) =>
+        (facility === "All facilities" || m.location.startsWith(facility)) &&
+        (!query ||
+          `${m.name} ${m.id} ${m.location}`
+            .toLowerCase()
+            .includes(query.toLowerCase())),
+    )
+    return (
+      <div className="machine-list">
+        {filtered.map((machine) => (
+          <button
+            key={machine.id}
+            className="machine-row"
+            onClick={() => setSheet({ type: "machine", machineId: machine.id })}
+          >
+            <div className="machine-thumb">
+              <EquipmentArt type="machine" />
+            </div>
+            <div className="row-main">
+              <h3>{machine.name}</h3>
+              <p>{machine.location}</p>
+              <span className="micro">
+                {machine.id} · {machine.distance} away
+              </span>
+            </div>
+            <div className="row-end">
+              <span
+                className={`small-status ${
+                  machine.status === "Online" ? "is-online" : "is-offline"
+                }`}
+              >
+                <span />
+                {machine.status}
+              </span>
+              <Icon name="chevron" />
+            </div>
+          </button>
+        ))}
+        {!filtered.length && (
+          <EmptyState
+            title="No machines found"
+            text="Try a different search or facility."
+          />
+        )}
+      </div>
+    )
+  }
+  function eventList(events: Event[]) {
+    return (
+      <div className="timeline">
+        {events.map((event) => (
+          <button
+            key={event.id}
+            className="timeline-row"
+            onClick={() => setSheet({ type: "event", event })}
+          >
+            <div className={`timeline-icon event-${event.kind.toLowerCase()}`}>
+              <Icon
+                name={
+                  event.kind === "Pick"
+                    ? "box"
+                    : event.kind === "Return"
+                      ? "return"
+                      : event.kind === "Reservation"
+                        ? "clock"
+                        : event.kind === "Approval"
+                          ? "shield"
+                          : "list"
+                }
+              />
+            </div>
+            <div className="row-main">
+              <div className="event-label">
+                {event.kind === "Pick"
+                  ? "Equipment picked up"
+                  : event.kind === "Return"
+                    ? "Equipment returned"
+                    : event.kind === "Reservation"
+                      ? "Reservation created"
+                      : event.kind === "Approval"
+                        ? "Approval reviewed"
+                        : "Stock replenished"}
+              </div>
+              <h3>{itemById(event.itemId).name}</h3>
+              <p>
+                {event.machine} · {event.time}
+              </p>
+              <span className="event-outcome">{event.outcome}</span>
+            </div>
+            <Icon name="chevron" />
+          </button>
+        ))}
+        {!events.length && (
+          <EmptyState
+            icon="activity"
+            title="No activity here yet"
+            text="Your completed operations will appear in this timeline."
+          />
+        )}
+      </div>
+    )
+  }
+  function approvalList() {
+    const filtered = store.approvals.filter(
+      (a) => approvalFilter === "All" || a.status === approvalFilter,
+    )
+    return (
+      <div className="stack">
+        {filtered.map((approval) => (
+          <button
+            key={approval.id}
+            className="approval-card surface"
+            onClick={() => openApproval(approval)}
+          >
+            <div className="card-top">
+              <Badge
+                tone={
+                  approval.status === "Pending"
+                    ? "warning"
+                    : approval.status === "Approved"
+                      ? "success"
+                      : "neutral"
+                }
+              >
+                {approval.status}
+              </Badge>
+              <span className="micro">{approval.time}</span>
+            </div>
+            <h3>{itemById(approval.itemId).name}</h3>
+            <p className="approval-person">
+              <Icon name="user" />
+              {approval.name} · Mechanical Engineering
+            </p>
+            <div className="approval-bottom">
+              <span>{approval.id} · Access request</span>
+              <span className="text-action">
+                Review
+                <Icon name="arrow" />
+              </span>
+            </div>
+          </button>
+        ))}
+        {!filtered.length && (
+          <EmptyState
+            icon="shield"
+            title="You’re all caught up"
+            text="There are no requests in this view."
+          />
+        )}
+      </div>
+    )
+  }
+
+  function employeeHome() {
+    return (
+      <>
+        <div className="greeting">
+          <div>
+            <p>Good morning, {user!.name.split(" ")[0]}</p>
+            <h1>
+              Ready for your shift<span>?</span>
+            </h1>
+          </div>
+          <span className="shift-chip">
+            <span />
+            On shift
+          </span>
+        </div>
+        <section className="home-hero">
+          <div className="hero-glow" />
+          <div className="hero-copy">
+            <span className="hero-eyebrow">YOUR WORKDAY, CONNECTED</span>
+            <h2>
+              Tools for the
+              <br />
+              work ahead.
+            </h2>
+            <p>
+              Find it. Reserve it.
+              <br />
+              Make it happen.
+            </p>
+            <Button variant="light" onClick={() => navigate("find")}>
+              Find equipment
+              <Icon name="arrow" />
+            </Button>
+          </div>
+          <div className="hero-machine">
+            <EquipmentArt type="machine" />
+            <span className="hero-machine-label">
+              <span />
+              CONNECTED & READY
+            </span>
+          </div>
+          <span className="hero-orbit orbit-one" />
+          <span className="hero-orbit orbit-two" />
+        </section>
+        <div className="bento-grid">
+          <button
+            className="stat-card stat-current"
+            onClick={() => {
+              navigate("equipment")
+              setEquipmentTab("With you")
+            }}
+          >
+            <div className="stat-head">
+              <Icon name="tools" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">
+              {current.length}
+              <span>items</span>
+            </div>
+            <h3>Currently with you</h3>
+            <p>Your everyday essentials</p>
+          </button>
+          <button
+            className="stat-card stat-reserved"
+            onClick={() => {
+              navigate("equipment")
+              setEquipmentTab("Reserved")
+            }}
+          >
+            <div className="stat-head">
+              <Icon name="clock" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">
+              {reserved.length}
+              <span>{reserved.length === 1 ? "item" : "items"}</span>
+            </div>
+            <h3>Ready to collect</h3>
+            <p>
+              {reserved.length
+                ? "Reserved, just for you"
+                : "No active reservations"}
+            </p>
+          </button>
+        </div>
+        {!!due.length && (
+          <section className="return-reminder">
+            <div className="reminder-icon">
+              <Icon name="clock" />
+            </div>
+            <div>
+              <h3>A little reminder</h3>
+              <p>{itemById(due[0].itemId).name} is due at 14:00.</p>
+            </div>
+            <IconButton
+              name="arrow"
+              label="View equipment due for return"
+              onClick={() => {
+                navigate("equipment")
+                setEquipmentTab("Due")
+              }}
+            />
+          </section>
+        )}
+        <section className="home-section">
+          <SectionTitle
+            action="View list"
+            onAction={() => setSheet({ type: "pick" })}
+          >
+            Your next job, ready.
+          </SectionTitle>
+          <button
+            className="pick-card"
+            onClick={() => setSheet({ type: "pick" })}
+          >
+            <div className="pick-card-copy">
+              <span className="eyebrow">YOUR PICK LIST</span>
+              <h3>
+                Less searching.
+                <br />
+                More doing.
+              </h3>
+              <p>
+                {myPicks.length
+                  ? `${myPicks.reduce((n, p) => n + p.quantity, 0)} items ready to reserve`
+                  : "Build a list for your next task"}
+              </p>
+              <span className="pick-card-link">
+                {myPicks.length ? "Review your list" : "Start your list"}
+                <Icon name="arrow" />
+              </span>
+            </div>
+            <EquipmentArt type="drill" />
+          </button>
+        </section>
+        <section className="home-section">
+          <SectionTitle
+            action="See all"
+            onAction={() => {
+              navigate("find")
+              setFindMode("Machines")
+            }}
+          >
+            Around your workspace
+          </SectionTitle>
+          {machineList()}
+        </section>
+        <section className="home-section">
+          <SectionTitle action="View all" onAction={() => navigate("activity")}>
+            Recently, at a glance
+          </SectionTitle>
+          {eventList(personalEvents.slice(0, 2))}
+        </section>
+        <div className="footer-note">
+          <Icon name="shield" />
+          <span>Authorized access. Accountable operations.</span>
+        </div>
+      </>
+    )
+  }
+
+  function findPage() {
+    const found = items.filter(
+      (item) =>
+        (category === "All" || item.category === category) &&
+        (!availableOnly || item.stock > 0) &&
+        (!query ||
+          `${item.name} ${item.sku} ${item.category}`
+            .toLowerCase()
+            .includes(query.toLowerCase())) &&
+        facility !== "Facility B",
+    )
+    return (
+      <>
+        <PageTitle
+          title="Find equipment"
+          subtitle="The right equipment. At the right location."
+          eyebrow="SET UP FOR YOUR NEXT TASK"
+        />
+        <Search
+          value={query}
+          onChange={setQuery}
+          placeholder={
+            findMode === "Equipment"
+              ? "Search tools, PPE, instruments…"
+              : "Search machines, locations…"
+          }
+          onFilter={() => setFiltersOpen(!filtersOpen)}
+        />
+        <Segments
+          options={["Equipment", "Machines"]}
+          value={findMode}
+          onChange={setFindMode}
+        />
+        {filtersOpen && (
+          <div className="filter-panel surface">
+            <label>
+              Facility
+              <select
+                value={facility}
+                onChange={(e) => setFacility(e.target.value)}
+              >
+                <option>All facilities</option>
+                <option>Facility A</option>
+                <option>Facility B</option>
+              </select>
+            </label>
+            <div className="settings-row">
+              <span>Available equipment only</span>
+              <Toggle
+                label="Available equipment only"
+                checked={availableOnly}
+                onChange={() => setAvailableOnly(!availableOnly)}
+              />
+            </div>
+          </div>
+        )}
+        {findMode === "Equipment" ? (
+          <>
+            <div className="category-tabs">
+              {["All", "Tools", "PPE", "Instruments", "Consumables"].map(
+                (c) => (
+                  <button
+                    className={category === c ? "active" : ""}
+                    key={c}
+                    onClick={() => setCategory(c)}
+                  >
+                    {c}
+                  </button>
+                ),
+              )}
+            </div>
+            <div className="result-heading">
+              <span>{found.length} items in your workspace</span>
+              <span>Facility A</span>
+            </div>
+            <div className="equipment-grid">
+              {found.map((item) => (
+                <button
+                  className="catalog-card"
+                  key={item.id}
+                  onClick={() => {
+                    setReason("")
+                    setSheet({ type: "item", item })
+                  }}
+                >
+                  <div className={`catalog-art art-${item.art}`}>
+                    <EquipmentArt type={item.art} />
+                    {item.restricted && (
+                      <span className="restricted-art">
+                        <Icon name="lock" />
+                      </span>
+                    )}
+                  </div>
+                  <div className="catalog-info">
+                    <span className="micro">{item.category}</span>
+                    <h3>{item.name}</h3>
+                    <span
+                      className={`catalog-status ${
+                        item.restricted
+                          ? "restricted"
+                          : !item.stock
+                            ? "unavailable"
+                            : ""
+                      }`}
+                    >
+                      <span />
+                      {item.restricted
+                        ? "Approval required"
+                        : item.stock
+                          ? `${item.stock} available`
+                          : "Out of stock"}
+                    </span>
+                    <div className="catalog-location">
+                      <Icon name="location" />
+                      {item.category === "PPE" ? "Bay 03" : "Bay 04"}
+                      {item.calibrated && <Icon name="shield" />}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+            {!found.length && (
+              <EmptyState
+                icon="search"
+                title="No equipment found"
+                text="Try another search, category or availability filter."
+                action="Clear filters"
+                onAction={() => {
+                  setQuery("")
+                  setCategory("All")
+                  setAvailableOnly(false)
+                  setFacility("All facilities")
+                }}
+              />
+            )}
+            <button
+              className="list-shortcut"
+              onClick={() => setSheet({ type: "pick" })}
+            >
+              <Icon name="list" />
+              <span>Your pick list</span>
+              <span className="count-pill">
+                {myPicks.reduce((n, p) => n + p.quantity, 0)}
+              </span>
+              <Icon name="arrow" />
+            </button>
+          </>
+        ) : (
+          machineList()
+        )}
+      </>
+    )
+  }
+
+  function equipmentPage() {
+    const records = myHoldings.filter((h) =>
+      equipmentTab === "With you"
+        ? h.state === "Current"
+        : equipmentTab === "Due"
+          ? h.state === "Current" && h.due.startsWith("Today")
+          : equipmentTab === "History"
+            ? h.state === "Returned"
+            : h.state === equipmentTab,
+    )
+    return (
+      <>
+        <PageTitle
+          title="My equipment"
+          subtitle="Everything with you. Everything accounted for."
+        />
+        <div className="equipment-summary">
+          <span className="large-number">{current.length}</span>
+          <div>
+            <h3>With you right now</h3>
+            <p>
+              {due.length
+                ? `${due.length} item due for return today`
+                : "You’re up to date on returns"}
+            </p>
+          </div>
+          <Icon name="tools" />
+        </div>
+        <div className="category-tabs">
+          {["With you", "Assigned", "Reserved", "Due", "History"].map((tab) => (
+            <button
+              className={equipmentTab === tab ? "active" : ""}
+              onClick={() => setEquipmentTab(tab)}
+              key={tab}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+        <div className="holding-list">
+          {records.map((holding) => {
+            const item = itemById(holding.itemId)
+            return (
+              <div className="holding-card surface" key={holding.id}>
+                <div className="holding-top">
+                  <div className="holding-art">
+                    <EquipmentArt type={item.art} />
+                  </div>
+                  <div className="row-main">
+                    <Badge
+                      tone={
+                        holding.state === "Reserved"
+                          ? "blue"
+                          : holding.state === "Returned"
+                            ? "success"
+                            : "neutral"
+                      }
+                    >
+                      {holding.state === "Current"
+                        ? "Checked out"
+                        : holding.state}
+                    </Badge>
+                    <h3>{item.name}</h3>
+                    <p>
+                      {holding.machine} · {item.sku}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className={`holding-due ${
+                    holding.due.startsWith("Today") ? "due-today" : ""
+                  }`}
+                >
+                  <Icon
+                    name={holding.state === "Assigned" ? "shield" : "clock"}
+                  />
+                  {holding.due}
+                </div>
+                {holding.state === "Current" && item.id !== "gloves" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => startReturn(holding)}
+                  >
+                    <Icon name="return" />
+                    Prepare return
+                    <Icon name="arrow" />
+                  </Button>
+                )}
+                {holding.state === "Reserved" && (
+                  <Button
+                    variant="secondary"
+                    disabled={offline}
+                    onClick={() =>
+                      setSheet({
+                        type: "access",
+                        ids: [holding.id],
+                        stage: 0,
+                        machineId: holding.machine,
+                      })
+                    }
+                  >
+                    Prepare machine access
+                    <Icon name="arrow" />
+                  </Button>
+                )}
+                {holding.state === "Assigned" && (
+                  <p className="micro assigned-note">
+                    Organization-managed · Contact your supervisor for changes.
+                  </p>
+                )}
+                {holding.state === "Returned" && (
+                  <p className="micro assigned-note">
+                    Condition: {holding.condition}
+                  </p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {!records.length && (
+          <EmptyState
+            icon={equipmentTab === "Due" ? "check" : "tools"}
+            title={
+              equipmentTab === "Due"
+                ? "All clear on returns"
+                : equipmentTab === "With you"
+                  ? "Nothing with you just yet"
+                  : equipmentTab === "Reserved"
+                    ? "No reservations right now"
+                    : equipmentTab === "History"
+                      ? "Your history starts here"
+                      : "No assigned equipment"
+            }
+            text={
+              equipmentTab === "Due"
+                ? "You have no equipment due today."
+                : "Your equipment will appear here as you use your workspace."
+            }
+            action="Find equipment"
+            onAction={() => navigate("find")}
+          />
+        )}
+      </>
+    )
+  }
+
+  function activityPage(audit = false) {
+    return (
+      <>
+        <PageTitle
+          title={audit ? "Audit trail" : "Your activity"}
+          subtitle={
+            audit
+              ? "Trace every movement. Review every detail."
+              : "A clear record of your working day."
+          }
+          eyebrow={audit ? "EVIDENCE, ALL IN ONE PLACE" : undefined}
+        />
+        {audit && (
+          <Search
+            value={query}
+            onChange={setQuery}
+            placeholder="Search records, equipment, people…"
+          />
+        )}
+        <div className="category-tabs">
+          {(audit
+            ? [
+                "All",
+                "Picks",
+                "Returns",
+                "Reservations",
+                "Approvals",
+                "Restocks",
+              ]
+            : ["All", "Picks", "Returns", "Reservations"]
+          ).map((filter) => (
+            <button
+              key={filter}
+              className={activityFilter === filter ? "active" : ""}
+              onClick={() => setActivityFilter(filter)}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+        <div className="result-heading">
+          <span>{visibleEvents.length} records</span>
+          {audit ? (
+            <button
+              className="text-action"
+              onClick={() => {
+                exportCSV(visibleEvents)
+                notify("Filtered audit records exported.")
+              }}
+            >
+              Export
+              <Icon name="download" />
+            </button>
+          ) : (
+            <span>Latest first</span>
+          )}
+        </div>
+        {eventList(visibleEvents)}
+      </>
+    )
+  }
+
+  function adminHome() {
+    return (
+      <>
+        <div className="greeting">
+          <div>
+            <p>Good morning, {user!.name.split(" ")[0]}</p>
+            <h1>A clear view ahead.</h1>
+          </div>
+        </div>
+        <section className="admin-hero">
+          <span className="hero-eyebrow">FACILITY A · OPERATIONS</span>
+          <h2>
+            Keep your
+            <br />
+            workspace moving.
+          </h2>
+          <div className="admin-hero-footer">
+            <span>
+              <span className="status-dot" />
+              Last updated just now
+            </span>
+            <Icon name="activity" />
+          </div>
+        </section>
+        <SectionTitle>Needs your attention</SectionTitle>
+        <button className="attention-row" onClick={() => navigate("approvals")}>
+          <div className="attention-icon amber">
+            <Icon name="shield" />
+          </div>
+          <div>
+            <h3>{pending.length} approvals pending</h3>
+            <p>Help your team get to work.</p>
+          </div>
+          <Icon name="arrow" />
+        </button>
+        <button className="attention-row" onClick={() => navigate("machines")}>
+          <div className="attention-icon">
+            <Icon name="machine" />
+          </div>
+          <div>
+            <h3>2 machines offline</h3>
+            <p>Warehouse & East Corridor</p>
+          </div>
+          <Icon name="arrow" />
+        </button>
+        <div className="bento-grid admin-stats">
+          <button
+            className="stat-card stat-current"
+            onClick={() => navigate("machines")}
+          >
+            <div className="stat-head">
+              <Icon name="machine" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">
+              2<span>/ 4</span>
+            </div>
+            <h3>Machines online</h3>
+            <p>Review machine health</p>
+          </button>
+          <button
+            className="stat-card stat-reserved"
+            onClick={() => navigate("reports")}
+          >
+            <div className="stat-head">
+              <Icon name="report" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">
+              {store.events.filter((e) => e.kind === "Pick").length}
+              <span>picks</span>
+            </div>
+            <h3>Activity today</h3>
+            <p>Operational summary</p>
+          </button>
+        </div>
+        <section className="home-section">
+          <SectionTitle action="Review" onAction={() => navigate("approvals")}>
+            Waiting for your review
+          </SectionTitle>
+          {pending.slice(0, 1).map((a) => (
+            <button
+              className="compact-approval surface"
+              key={a.id}
+              onClick={() => openApproval(a)}
+            >
+              <EquipmentArt type={itemById(a.itemId).art} />
+              <div>
+                <span className="eyebrow">ACCESS REQUEST</span>
+                <h3>{itemById(a.itemId).name}</h3>
+                <p>
+                  {a.name} · {a.time}
+                </p>
+              </div>
+              <Icon name="chevron" />
+            </button>
+          ))}
+        </section>
+        <section className="home-section">
+          <SectionTitle>Recent operations</SectionTitle>
+          {eventList(store.events.slice(0, 3))}
+        </section>
+        <div className="footer-note">
+          <Icon name="lock" />
+          Full configuration is available in the desktop workspace.
+        </div>
+      </>
+    )
+  }
+
+  function taskList() {
+    const activeTasks = store.tasks.filter((t) => t.status !== "Complete")
+    const complete = store.tasks.filter((t) => t.status === "Complete").length
+    return (
+      <>
+        <PageTitle
+          title="Ready to replenish."
+          subtitle={`Good morning, ${user!.name.split(" ")[0]}. Let’s keep your workspace stocked.`}
+          eyebrow="YOUR REPLENISHMENT TASKS"
+        />
+        <div className="task-progress">
+          <div>
+            <span className="eyebrow">TODAY’S PROGRESS</span>
+            <h2>
+              {complete}
+              <span> / {store.tasks.length} tasks complete</span>
+            </h2>
+          </div>
+          <div className="progress-track">
+            <span
+              style={{ width: `${(complete / store.tasks.length) * 100}%` }}
+            />
+          </div>
+          <p>
+            {activeTasks.length
+              ? "A well-stocked workspace is a productive one."
+              : "All tasks complete. Your workspace is ready."}
+          </p>
+        </div>
+        <SectionTitle>
+          {activeTasks.length ? "Your next tasks" : "Today’s tasks"}
+        </SectionTitle>
+        <div className="stack">
+          {store.tasks.map((task) => (
+            <button
+              className={`task-card surface ${
+                task.status === "Complete" ? "task-complete" : ""
+              }`}
+              key={task.id}
+              onClick={() => {
+                setQuantity(String(task.target - task.current))
+                setDiscrepancy("")
+                setSheet({
+                  type: "task",
+                  task,
+                  stage:
+                    task.status === "Complete"
+                      ? 2
+                      : task.status === "In progress"
+                        ? 1
+                        : 0,
+                })
+              }}
+            >
+              <div className="card-top">
+                <Badge
+                  tone={
+                    task.status === "Complete"
+                      ? "success"
+                      : task.priority === "High priority"
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {task.status === "Complete" ? "Complete" : task.priority}
+                </Badge>
+                <span className="micro">{task.id}</span>
+              </div>
+              <div className="task-product">
+                <div className="holding-art">
+                  <EquipmentArt type={itemById(task.itemId).art} />
+                </div>
+                <div>
+                  <h3>{itemById(task.itemId).name}</h3>
+                  <p>{machines.find((m) => m.id === task.machine)?.name}</p>
+                  <span className="micro">{task.machine}</span>
+                </div>
+              </div>
+              <div className="task-stock">
+                <div>
+                  <span>Current stock</span>
+                  <strong>{task.current}</strong>
+                </div>
+                <div>
+                  <span>Target stock</span>
+                  <strong>{task.target}</strong>
+                </div>
+                <div>
+                  <span>
+                    {task.status === "Complete" ? "Status" : "To replenish"}
+                  </span>
+                  <strong className="replenish-number">
+                    {task.status === "Complete" ? (
+                      <Icon name="check" />
+                    ) : (
+                      `+${task.target - task.current}`
+                    )}
+                  </strong>
+                </div>
+              </div>
+              <span className="task-action">
+                {task.status === "Complete"
+                  ? "View completed task"
+                  : task.status === "In progress"
+                    ? "Continue replenishment"
+                    : "Start replenishment"}
+                <Icon name="arrow" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  function auditorHome() {
+    return (
+      <>
+        <div className="greeting">
+          <div>
+            <p>Good morning, {user!.name.split(" ")[0]}</p>
+            <h1>Clarity in every record.</h1>
+          </div>
+        </div>
+        <section className="admin-hero audit-hero">
+          <span className="hero-eyebrow">YOUR AUDIT WORKSPACE</span>
+          <h2>
+            Every movement.
+            <br />
+            Fully traceable.
+          </h2>
+          <p>Review the evidence behind your operations.</p>
+          <Button variant="light" onClick={() => navigate("audit")}>
+            Explore audit trail
+            <Icon name="arrow" />
+          </Button>
+        </section>
+        <div className="bento-grid">
+          <button
+            className="stat-card stat-current"
+            onClick={() => navigate("audit")}
+          >
+            <div className="stat-head">
+              <Icon name="activity" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">{store.events.length}</div>
+            <h3>Recorded events</h3>
+            <p>Across your workspace</p>
+          </button>
+          <button
+            className="stat-card stat-reserved"
+            onClick={() => navigate("reports")}
+          >
+            <div className="stat-head">
+              <Icon name="shield" />
+              <Icon name="arrow" />
+            </div>
+            <div className="stat-number">
+              {store.events.filter((e) => e.kind === "Approval").length}
+            </div>
+            <h3>Approval decisions</h3>
+            <p>Documented & traceable</p>
+          </button>
+        </div>
+        <section className="home-section">
+          <SectionTitle action="View all" onAction={() => navigate("audit")}>
+            Latest evidence
+          </SectionTitle>
+          {eventList(store.events.slice(0, 4))}
+        </section>
+        <div className="footer-note">
+          <Icon name="eye" />
+          Read-only access · Operational records are protected.
+        </div>
+      </>
+    )
+  }
+
+  function reportsPage() {
+    const reportEvents = store.events.filter(
+      (e) => reportPeriod === "This week" || e.time.startsWith("Today"),
+    )
+    const picks = reportEvents.filter((e) => e.kind === "Pick").length
+    const returns = reportEvents.filter((e) => e.kind === "Return").length
+    return (
+      <>
+        <PageTitle
+          title="Operational reports"
+          subtitle="The essentials, without the complexity."
+          eyebrow="REVIEW. UNDERSTAND. EXPORT."
+        />
+        <Segments
+          options={["Today", "This week"]}
+          value={reportPeriod}
+          onChange={setReportPeriod}
+        />
+        <div className="report-main">
+          <div className="report-heading">
+            <span className="eyebrow">WORKSPACE ACTIVITY</span>
+            <Badge tone="success">Up to date</Badge>
+          </div>
+          <h2>
+            {reportEvents.length}
+            <span>recorded operations</span>
+          </h2>
+          <p>{reportPeriod} · All facilities</p>
+          <div className="report-bars">
+            {["Picks", "Returns", "Reservations", "Approvals", "Restocks"].map(
+              (kind) => {
+                const count = reportEvents.filter(
+                  (e) => `${e.kind}s` === kind,
+                ).length
+                return (
+                  <div className="report-bar-row" key={kind}>
+                    <span>{kind}</span>
+                    <div>
+                      <span
+                        style={{
+                          width: `${Math.max((count / Math.max(reportEvents.length, 1)) * 100, 2)}%`,
+                        }}
+                      />
+                    </div>
+                    <strong>{count}</strong>
+                  </div>
+                )
+              },
+            )}
+          </div>
+        </div>
+        <div className="bento-grid report-stats">
+          <div className="report-stat">
+            <Icon name="box" />
+            <strong>{picks}</strong>
+            <span>Equipment picked up</span>
+          </div>
+          <div className="report-stat">
+            <Icon name="return" />
+            <strong>{returns}</strong>
+            <span>Equipment returned</span>
+          </div>
+        </div>
+        <section className="home-section">
+          <SectionTitle>Take the details with you</SectionTitle>
+          <p className="section-description">
+            Export the {reportPeriod.toLowerCase()} summary and its underlying
+            records for your team.
+          </p>
+          <div className="export-actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                exportPDF(reportEvents)
+                notify("Your PDF report has been exported.")
+              }}
+            >
+              <Icon name="report" />
+              Export PDF
+              <Icon name="download" />
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                exportCSV(reportEvents)
+                notify("Your CSV report has been exported.")
+              }}
+            >
+              <Icon name="grid" />
+              Export CSV
+              <Icon name="download" />
+            </Button>
+          </div>
+        </section>
+        <section className="home-section">
+          <SectionTitle>Included records</SectionTitle>
+          {eventList(reportEvents.slice(0, 3))}
+        </section>
+      </>
+    )
+  }
+
+  function profilePage() {
+    return (
+      <>
+        <PageTitle
+          title="Your workspace"
+          subtitle="A little about you. All in one place."
+        />
+        <section className="profile-card">
+          <div className="profile-avatar">
+            {user!.initials}
+            <span>
+              <Icon name="check" />
+            </span>
+          </div>
+          <h2>{user!.name}</h2>
+          <p>{user!.department}</p>
+          <Badge tone="blue">{user!.role}</Badge>
+          <div className="profile-identities">
+            <div>
+              <span>EMPLOYEE ID</span>
+              <strong>{user!.id}</strong>
+            </div>
+            <div>
+              <span>RFID CARD</span>
+              <strong>{user!.rfid}</strong>
+            </div>
+          </div>
+        </section>
+        <div className="access-status">
+          <Icon name="shield" />
+          <div>
+            <strong>Access active</strong>
+            <span>Your workspace permissions are up to date.</span>
+          </div>
+          <span className="status-dot" />
+        </div>
+        <section className="profile-details">
+          <div>
+            <span>Department</span>
+            <strong>{user!.department}</strong>
+          </div>
+          <div>
+            <span>Cost center</span>
+            <strong>{user!.costCenter}</strong>
+          </div>
+          <div>
+            <span>Shift</span>
+            <strong>{user!.shift}</strong>
+          </div>
+          <div>
+            <span>Operational role</span>
+            <strong>{user!.role}</strong>
+          </div>
+        </section>
+        <section className="profile-settings">
+          {[
+            {
+              icon: "user",
+              name: "Account",
+              detail: "Identity & workspace details",
+            },
+            {
+              icon: "lock",
+              name: "Security",
+              detail: "PIN & account protection",
+            },
+            {
+              icon: "bell",
+              name: "Notifications",
+              detail: "Stay informed, your way",
+            },
+            {
+              icon: "filter",
+              name: "Preferences",
+              detail: "App & connection settings",
+            },
+          ].map((row) => (
+            <button
+              className="settings-link"
+              key={row.name}
+              onClick={() => setSheet({ type: "settings", section: row.name })}
+            >
+              <Icon name={row.icon} />
+              <div>
+                <h3>{row.name}</h3>
+                <p>{row.detail}</p>
+              </div>
+              <Icon name="chevron" />
+            </button>
+          ))}
+        </section>
+        <Button variant="ghost" className="sign-out" onClick={signOut}>
+          <Icon name="logout" />
+          Sign out
+        </Button>
+        <div className="footer-note">
+          ioVend Mobile · Version 1.0
+          <br />
+          Built for the work ahead.
+        </div>
+      </>
+    )
+  }
+
+  function renderPage() {
+    if (page === "profile") return profilePage()
+    if (desktopOnly)
+      return (
+        <>
+          <PageTitle
+            title={`${user!.role} workspace`}
+            subtitle="The right workspace for the job."
+          />
+          <div className="desktop-required">
+            <Icon name="lock" />
+            <h2>
+              Some work needs
+              <br />a bigger workspace.
+            </h2>
+            <p>
+              Full {user!.role.toLowerCase()} tools are available in your
+              desktop workspace. Mobile configuration is not enabled for this
+              role.
+            </p>
+            <Button variant="secondary" onClick={() => navigate("profile")}>
+              View your profile
+              <Icon name="arrow" />
+            </Button>
+          </div>
+        </>
+      )
+    if (page === "home")
+      return employee
+        ? employeeHome()
+        : isAdmin
+          ? adminHome()
+          : isRestocker
+            ? taskList()
+            : auditorHome()
+    if (page === "find" && employee) return findPage()
+    if (page === "equipment" && employee) return equipmentPage()
+    if (page === "activity") return activityPage(isAuditor)
+    if (page === "audit" && isAuditor) return activityPage(true)
+    if (page === "approvals" && isAdmin)
+      return (
+        <>
+          <PageTitle
+            title="Review approvals"
+            subtitle="Keep work moving. Keep access accountable."
+          />
+          <Segments
+            options={["Pending", "Approved", "All"]}
+            value={approvalFilter}
+            onChange={setApprovalFilter}
+          />
+          <div className="result-heading">
+            <span>{pending.length} requests awaiting your decision</span>
+          </div>
+          {approvalList()}
+        </>
+      )
+    if (page === "machines" && (isAdmin || isRestocker))
+      return (
+        <>
+          <PageTitle
+            title="Your machines"
+            subtitle="Connected to the heart of your workspace."
+          />
+          <Search
+            value={query}
+            onChange={setQuery}
+            placeholder="Search machines, locations…"
+          />
+          <div className="machine-summary">
+            <span>
+              <span className="status-dot" />2 online
+            </span>
+            <span>
+              <Icon name="offline" />2 offline
+            </span>
+            <span>4 total</span>
+          </div>
+          {machineList()}
+        </>
+      )
+    if (page === "reports" && (isAdmin || isAuditor)) return reportsPage()
+    return (
+      <EmptyState
+        title="Workspace unavailable"
+        text="Return to your home to continue."
+        action="Go home"
+        onAction={() => navigate("home")}
+      />
+    )
+  }
+
+  function renderSheet(): {
+    title: string
+    eyebrow?: string
+    content: ReactNode
+  } | null {
+    if (!sheet) return null
+    if (sheet.type === "forgot")
+      return {
+        title: "Let’s get you back in.",
+        eyebrow: "PIN SUPPORT",
+        content: (
+          <>
+            <div className="info-block">
+              <Icon name="lock" />
+              <p>
+                For your security, your PIN is managed by your organization.
+              </p>
+            </div>
+            <p className="sheet-description">
+              Contact your company administrator or visit the operations desk
+              with your RFID card. They’ll verify your identity and help reset
+              your PIN.
+            </p>
+            <div className="detail-table">
+              <div>
+                <span>Support location</span>
+                <strong>Facility A · Operations desk</strong>
+              </div>
+              <div>
+                <span>Hours</span>
+                <strong>Monday–Friday, 06:00–18:00</strong>
+              </div>
+            </div>
+            <Button onClick={() => setSheet(null)}>
+              Back to sign in
+              <Icon name="arrow" />
+            </Button>
+          </>
+        ),
+      }
+    if (sheet.type === "item") {
+      const item = sheet.item
+      const alreadyRequested = store.approvals.some(
+        (a) =>
+          a.name === user?.name &&
+          a.itemId === item.id &&
+          a.status === "Pending",
+      )
+      return {
+        title: item.name,
+        eyebrow: `${item.category.toUpperCase()} · ${item.sku}`,
+        content: (
+          <>
+            <div className="detail-product-art">
+              <EquipmentArt type={item.art} />
+            </div>
+            <div className="detail-badges">
+              <Badge tone={item.stock ? "success" : "neutral"}>
+                {item.stock ? `${item.stock} available` : "Out of stock"}
+              </Badge>
+              {item.calibrated && <Badge tone="blue">Calibration valid</Badge>}
+            </div>
+            <p className="sheet-description">{item.detail}</p>
+            <div className="detail-table">
+              <div>
+                <span>Machine</span>
+                <strong>
+                  {item.category === "PPE"
+                    ? "Bay 03 · PPE Station"
+                    : "Bay 04 · Tool Station"}
+                </strong>
+              </div>
+              <div>
+                <span>Facility</span>
+                <strong>Facility A · Ground floor</strong>
+              </div>
+              <div>
+                <span>Access</span>
+                <strong>
+                  {!authorizedFor(item)
+                    ? "Supervisor approval required"
+                    : "Authorized for your role"}
+                </strong>
+              </div>
+              {item.calibrated && (
+                <div>
+                  <span>Calibration due</span>
+                  <strong>12 Dec 2026</strong>
+                </div>
+              )}
+            </div>
+            {!authorizedFor(item) ? (
+              <>
+                <div className="info-block warning">
+                  <Icon name="lock" />
+                  <p>
+                    You can view this equipment. A supervisor must approve
+                    access before collection.
+                  </p>
+                </div>
+                {!alreadyRequested && (
+                  <label className="field">
+                    <span>What do you need it for?</span>
+                    <textarea
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Add a short work-related reason…"
+                      rows={3}
+                    />
+                  </label>
+                )}
+                <Button
+                  disabled={
+                    offline || alreadyRequested || reason.trim().length < 5
+                  }
+                  onClick={() => {
+                    if (!employee || !requireOnline()) return
+                    setStore((s) => ({
+                      ...s,
+                      approvals: [
+                        {
+                          id: `AP-${Date.now().toString().slice(-5)}`,
+                          itemId: item.id,
+                          name: user!.name,
+                          reason,
+                          status: "Pending",
+                          time: "Just now",
+                        },
+                        ...s.approvals,
+                      ],
+                    }))
+                    setSheet(null)
+                    notify(
+                      "Request sent to your supervisor. We’ll keep you updated.",
+                    )
+                  }}
+                >
+                  <Icon name="shield" />
+                  {alreadyRequested
+                    ? "Approval request pending"
+                    : "Request access"}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button disabled={!item.stock} onClick={() => addPick(item)}>
+                  <Icon name="plus" />
+                  {item.stock ? "Add to pick list" : "Currently unavailable"}
+                </Button>
+                <p className="fine-print">
+                  Reserve in the app. Collect at the physical machine.
+                </p>
+              </>
+            )}
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "pick")
+      return {
+        title: "Your pick list",
+        eyebrow: "PREPARE FOR THE WORK AHEAD",
+        content: (
+          <>
+            {myPicks.length ? (
+              <>
+                <p className="sheet-description">
+                  Review your equipment, choose a machine, and reserve it for
+                  collection.
+                </p>
+                <div className="pick-items">
+                  {myPicks.map((p) => {
+                    const item = itemById(p.itemId)
+                    return (
+                      <div className="pick-item" key={p.itemId}>
+                        <div className="small-product-art">
+                          <EquipmentArt type={item.art} />
+                        </div>
+                        <div className="row-main">
+                          <h3>{item.name}</h3>
+                          <p>
+                            {item.category} · {item.sku}
+                          </p>
+                          <div className="quantity-control">
+                            <IconButton
+                              name="minus"
+                              label={`Remove one ${item.name}`}
+                              onClick={() =>
+                                setStore((s) => ({
+                                  ...s,
+                                  pickList: s.pickList.flatMap((r) =>
+                                    owns(r) && r.itemId === p.itemId
+                                      ? r.quantity > 1
+                                        ? [{ ...r, quantity: r.quantity - 1 }]
+                                        : []
+                                      : [r],
+                                  ),
+                                }))
+                              }
+                            />
+                            <span>{p.quantity}</span>
+                            <IconButton
+                              name="plus"
+                              label={`Add one ${item.name}`}
+                              disabled={p.quantity >= item.stock}
+                              onClick={() =>
+                                setStore((s) => ({
+                                  ...s,
+                                  pickList: s.pickList.map((r) =>
+                                    owns(r) && r.itemId === p.itemId
+                                      ? { ...r, quantity: r.quantity + 1 }
+                                      : r,
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                        <IconButton
+                          name="trash"
+                          label={`Remove ${item.name} from list`}
+                          onClick={() =>
+                            setStore((s) => ({
+                              ...s,
+                              pickList: s.pickList.filter(
+                                (r) => !(owns(r) && r.itemId === p.itemId),
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+                <label className="field">
+                  <span>Collection machine</span>
+                  <select
+                    value={selectedMachine}
+                    onChange={(e) => setSelectedMachine(e.target.value)}
+                  >
+                    {machines.map((m) => (
+                      <option
+                        key={m.id}
+                        value={m.id}
+                        disabled={
+                          m.status !== "Online" || m.id !== machines[0].id
+                        }
+                      >
+                        {m.name}
+                        {m.status !== "Online"
+                          ? " · Offline"
+                          : m.id !== machines[0].id
+                            ? " · Items unavailable here"
+                            : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="info-block">
+                  <Icon name="clock" />
+                  <p>
+                    Your equipment will be held for 30 minutes. Physical
+                    collection happens at the kiosk.
+                  </p>
+                </div>
+                <Button disabled={offline} onClick={reservePicks}>
+                  Reserve & prepare access
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            ) : (
+              <EmptyState
+                icon="list"
+                title="Good work starts with a plan."
+                text="Find the tools and equipment you need, then add them to your pick list."
+                action="Find equipment"
+                onAction={() => {
+                  setSheet(null)
+                  navigate("find")
+                }}
+              />
+            )}
+          </>
+        ),
+      }
+    if (sheet.type === "access") {
+      const machine = machines.find((m) => m.id === sheet.machineId)!
+      return {
+        title:
+          sheet.stage === 0
+            ? "Your tools are waiting."
+            : "Continue at the kiosk.",
+        eyebrow:
+          sheet.stage === 0
+            ? "RESERVATION CONFIRMED"
+            : "PHYSICAL MACHINE HANDOFF",
+        content: (
+          <>
+            <div className="access-visual">
+              <div className="access-ring">
+                <EquipmentArt type="machine" />
+              </div>
+              <span className="access-check">
+                <Icon name={sheet.stage === 0 ? "check" : "card"} />
+              </span>
+            </div>
+            <div className="access-machine">
+              <h3>{machine.name}</h3>
+              <p>
+                {machine.location} · {machine.id}
+              </p>
+            </div>
+            <div className="handoff-steps">
+              <div>
+                <span>1</span>
+                <div>
+                  <strong>Head to the machine</strong>
+                  <p>Your equipment is reserved for collection.</p>
+                </div>
+              </div>
+              <div>
+                <span>2</span>
+                <div>
+                  <strong>Authenticate with your RFID card</strong>
+                  <p>The kiosk verifies your permissions.</p>
+                </div>
+              </div>
+              <div>
+                <span>3</span>
+                <div>
+                  <strong>Collect at the kiosk</strong>
+                  <p>Physical dispensing happens at the machine.</p>
+                </div>
+              </div>
+            </div>
+            {sheet.stage === 0 ? (
+              <Button onClick={() => setSheet({ ...sheet, stage: 1 })}>
+                Prepare kiosk handoff
+                <Icon name="arrow" />
+              </Button>
+            ) : (
+              <>
+                <div className="info-block">
+                  <Icon name="help" />
+                  <p>
+                    This prototype has no hardware connection. Simulate the
+                    kiosk’s completed pickup below.
+                  </p>
+                </div>
+                <Button
+                  disabled={offline}
+                  onClick={() => confirmPick(sheet.ids, sheet.machineId)}
+                >
+                  <Icon name="check" />
+                  Simulate completed kiosk pickup
+                </Button>
+              </>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSheet(null)
+                navigate("equipment")
+                setEquipmentTab("Reserved")
+              }}
+            >
+              Collect later
+            </Button>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "return") {
+      const item = itemById(sheet.holding.itemId)
+      return {
+        title:
+          sheet.stage === 0
+            ? "Prepare your return"
+            : sheet.stage === 1
+              ? "How’s the equipment?"
+              : "Return at the machine.",
+        eyebrow: "KEEP THE WORKSPACE MOVING",
+        content: (
+          <>
+            <div className="return-product">
+              <EquipmentArt type={item.art} />
+              <div>
+                <h3>{item.name}</h3>
+                <p>
+                  {item.sku} · {sheet.holding.id}
+                </p>
+              </div>
+            </div>
+            {sheet.stage === 0 ? (
+              <>
+                <p className="sheet-description">
+                  Choose where you’ll return this item. The machine handles the
+                  physical return.
+                </p>
+                <label className="field">
+                  <span>Return location</span>
+                  <select
+                    value={selectedMachine}
+                    onChange={(e) => setSelectedMachine(e.target.value)}
+                  >
+                    {machines.map((m) => (
+                      <option
+                        value={m.id}
+                        key={m.id}
+                        disabled={m.status !== "Online"}
+                      >
+                        {m.name}
+                        {m.status !== "Online" ? " · Offline" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button
+                  disabled={offline}
+                  onClick={() => setSheet({ ...sheet, stage: 1 })}
+                >
+                  Continue
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            ) : sheet.stage === 1 ? (
+              <>
+                <p className="sheet-description">
+                  Choose the condition so the next person can work safely.
+                </p>
+                <div className="condition-options">
+                  {[
+                    {
+                      name: "Good",
+                      detail: "Working as expected. Ready for its next job.",
+                      icon: "check",
+                    },
+                    {
+                      name: "Damaged",
+                      detail: "Removed from circulation for inspection.",
+                      icon: "alert",
+                    },
+                    {
+                      name: "Needs Calibration",
+                      detail: "Held for calibration before the next issue.",
+                      icon: "shield",
+                    },
+                  ].map((c) => (
+                    <button
+                      className={condition === c.name ? "selected" : ""}
+                      key={c.name}
+                      onClick={() => setCondition(c.name)}
+                    >
+                      <Icon name={c.icon} />
+                      <div>
+                        <strong>{c.name}</strong>
+                        <p>{c.detail}</p>
+                      </div>
+                      <span className="radio-dot" />
+                    </button>
+                  ))}
+                </div>
+                <Button onClick={() => setSheet({ ...sheet, stage: 2 })}>
+                  Prepare physical return
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="info-block">
+                  <Icon name="machine" />
+                  <p>
+                    Authenticate at{" "}
+                    {machines.find((m) => m.id === selectedMachine)?.name}, then
+                    place the item in its designated return compartment.
+                  </p>
+                </div>
+                <div className="detail-table">
+                  <div>
+                    <span>Recorded condition</span>
+                    <strong>{condition}</strong>
+                  </div>
+                  <div>
+                    <span>Next step</span>
+                    <strong>
+                      {condition === "Good"
+                        ? "Available after verification"
+                        : "Inspection before reissue"}
+                    </strong>
+                  </div>
+                </div>
+                <p className="fine-print">
+                  Prototype simulation: confirm only after the physical return
+                  is complete.
+                </p>
+                <Button
+                  disabled={offline}
+                  onClick={() => confirmReturn(sheet.holding)}
+                >
+                  <Icon name="check" />
+                  Simulate completed kiosk return
+                </Button>
+              </>
+            )}
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "machine") {
+      const machine = machines.find((m) => m.id === sheet.machineId)!
+      return {
+        title: machine.name,
+        eyebrow: machine.id,
+        content: (
+          <>
+            <div className="machine-detail-art">
+              <EquipmentArt type="machine" />
+            </div>
+            <Badge tone={machine.status === "Online" ? "success" : "danger"}>
+              {machine.status}
+            </Badge>
+            <div className="detail-table">
+              <div>
+                <span>Location</span>
+                <strong>{machine.location}</strong>
+              </div>
+              <div>
+                <span>Walking distance</span>
+                <strong>{machine.distance} from your workspace</strong>
+              </div>
+              <div>
+                <span>Inventory fill</span>
+                <strong>{machine.stock}% stocked</strong>
+              </div>
+              <div>
+                <span>Access method</span>
+                <strong>RFID card at the kiosk</strong>
+              </div>
+            </div>
+            {machine.status === "Offline" && (
+              <div className="info-block warning">
+                <Icon name="offline" />
+                <p>
+                  This machine is currently unavailable. Use another machine or
+                  wait for it to reconnect.
+                </p>
+              </div>
+            )}
+            {employee && (
+              <Button
+                disabled={machine.status !== "Online"}
+                onClick={() => {
+                  setSheet(null)
+                  navigate("find")
+                  setFindMode("Equipment")
+                  setFacility(
+                    machine.location.startsWith("Facility A")
+                      ? "Facility A"
+                      : "Facility B",
+                  )
+                }}
+              >
+                Browse equipment
+                <Icon name="arrow" />
+              </Button>
+            )}
+            {isAdmin && (
+              <>
+                <div className="info-block">
+                  <Icon name="lock" />
+                  <p>
+                    Machine configuration is view-only on mobile. Use your
+                    desktop workspace to make configuration changes.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    if (!requireOnline()) return
+                    setSheet(null)
+                    notify(`${machine.name} status acknowledged.`)
+                  }}
+                >
+                  Acknowledge status
+                  <Icon name="check" />
+                </Button>
+              </>
+            )}
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "approval") {
+      const a = sheet.approval
+      return {
+        title: "Access request",
+        eyebrow: a.id,
+        content: (
+          <>
+            <div className="return-product">
+              <EquipmentArt type={itemById(a.itemId).art} />
+              <div>
+                <h3>{itemById(a.itemId).name}</h3>
+                <Badge tone={a.status === "Pending" ? "warning" : "success"}>
+                  {a.status}
+                </Badge>
+              </div>
+            </div>
+            <div className="detail-table">
+              <div>
+                <span>Requested by</span>
+                <strong>{a.name}</strong>
+              </div>
+              <div>
+                <span>Department</span>
+                <strong>Mechanical Engineering</strong>
+              </div>
+              <div>
+                <span>Machine</span>
+                <strong>Bay 04 · Tool Station</strong>
+              </div>
+              <div>
+                <span>Requested</span>
+                <strong>{a.time}</strong>
+              </div>
+            </div>
+            <h3 className="sheet-section-title">Work justification</h3>
+            <blockquote>{a.reason}</blockquote>
+            {a.status === "Pending" && (
+              <>
+                <label className="field">
+                  <span>
+                    Decision note{" "}
+                    <span className="optional">(required to reject)</span>
+                  </span>
+                  <textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Add context for your decision…"
+                    rows={3}
+                  />
+                </label>
+                <Button
+                  disabled={offline}
+                  onClick={() => decideApproval(a, "Approved")}
+                >
+                  <Icon name="check" />
+                  Approve access
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={offline || reason.trim().length < 5}
+                  onClick={() => decideApproval(a, "Rejected")}
+                >
+                  Reject request
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={offline}
+                  onClick={() => decideApproval(a, "Justification requested")}
+                >
+                  Request more information
+                </Button>
+              </>
+            )}
+            <p className="fine-print">
+              Every decision is recorded in the operational audit trail.
+            </p>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "task") {
+      const task = store.tasks.find((t) => t.id === sheet.task.id)!
+      return {
+        title:
+          sheet.stage === 2
+            ? "Task completed"
+            : sheet.stage === 0
+              ? "Replenishment task"
+              : "Verify your replenishment",
+        eyebrow: task.id,
+        content: (
+          <>
+            <div className="return-product">
+              <EquipmentArt type={itemById(task.itemId).art} />
+              <div>
+                <h3>{itemById(task.itemId).name}</h3>
+                <p>{machines.find((m) => m.id === task.machine)?.name}</p>
+              </div>
+            </div>
+            <div className="detail-table">
+              <div>
+                <span>Machine</span>
+                <strong>{task.machine}</strong>
+              </div>
+              <div>
+                <span>Current stock</span>
+                <strong>{task.current} units</strong>
+              </div>
+              <div>
+                <span>Target stock</span>
+                <strong>{task.target} units</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong>{task.status}</strong>
+              </div>
+            </div>
+            {sheet.stage === 0 ? (
+              <>
+                <div className="info-block">
+                  <Icon name="machine" />
+                  <p>
+                    Authenticate at the machine and replenish{" "}
+                    {task.target - task.current} units in the designated
+                    compartment.
+                  </p>
+                </div>
+                <Button
+                  disabled={offline}
+                  onClick={() => {
+                    if (!requireOnline()) return
+                    setStore((s) => ({
+                      ...s,
+                      tasks: s.tasks.map((t) =>
+                        t.id === task.id ? { ...t, status: "In progress" } : t,
+                      ),
+                    }))
+                    setSheet({ ...sheet, stage: 1 })
+                  }}
+                >
+                  Start task
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            ) : sheet.stage === 1 ? (
+              <>
+                <p className="sheet-description">
+                  After physical replenishment, verify the actual quantity added
+                  to the machine.
+                </p>
+                <Field
+                  label="Quantity replenished"
+                  inputMode="numeric"
+                  type="number"
+                  min="0"
+                  max="1000"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+                <label className="field">
+                  <span>
+                    Discrepancy or observation{" "}
+                    <span className="optional">(if applicable)</span>
+                  </span>
+                  <textarea
+                    value={discrepancy}
+                    onChange={(e) => setDiscrepancy(e.target.value)}
+                    placeholder="Report missing stock or a quantity difference…"
+                    rows={3}
+                  />
+                </label>
+                {Number(quantity) !== task.target - task.current && (
+                  <div className="info-block warning">
+                    <Icon name="alert" />
+                    <p>
+                      The quantity differs from the task. Please explain the
+                      discrepancy.
+                    </p>
+                  </div>
+                )}
+                <Button disabled={offline} onClick={() => completeTask(task)}>
+                  <Icon name="check" />
+                  Verify & complete task
+                </Button>
+              </>
+            ) : (
+              <>
+                <Badge tone="success">Verified & recorded</Badge>
+                {task.discrepancy && (
+                  <div className="info-block warning">
+                    <Icon name="alert" />
+                    <p>Discrepancy reported: {task.discrepancy}</p>
+                  </div>
+                )}
+                <Button onClick={() => setSheet(null)}>
+                  Back to tasks
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            )}
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "event") {
+      const event = sheet.event
+      return {
+        title: `${event.kind} record`,
+        eyebrow: event.id,
+        content: (
+          <>
+            <div className="return-product">
+              <EquipmentArt type={itemById(event.itemId).art} />
+              <div>
+                <h3>{itemById(event.itemId).name}</h3>
+                <p>{itemById(event.itemId).sku}</p>
+              </div>
+            </div>
+            <div className="detail-table">
+              <div>
+                <span>Action</span>
+                <strong>{event.kind}</strong>
+              </div>
+              <div>
+                <span>User</span>
+                <strong>{event.user}</strong>
+              </div>
+              <div>
+                <span>Machine</span>
+                <strong>{event.machine}</strong>
+              </div>
+              <div>
+                <span>When</span>
+                <strong>{event.time}</strong>
+              </div>
+              <div>
+                <span>Outcome</span>
+                <strong>{event.outcome}</strong>
+              </div>
+              <div>
+                <span>Transaction</span>
+                <strong>{event.id}</strong>
+              </div>
+            </div>
+            <div className="info-block">
+              <Icon name="shield" />
+              <p>
+                This record is part of the operational audit trail and cannot be
+                edited.
+              </p>
+            </div>
+            {(isAuditor || isAdmin) && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  exportPDF([event])
+                  notify("Evidence exported as PDF.")
+                }}
+              >
+                Export evidence
+                <Icon name="download" />
+              </Button>
+            )}
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "notifications") {
+      const ownApprovals = store.approvals.filter(
+        (a) => a.name === user?.name && a.status !== "Pending",
+      )
+      return {
+        title: "Your updates",
+        eyebrow: "STAY IN THE LOOP",
+        content: (
+          <>
+            <p className="sheet-description">
+              The important things, right when you need them.
+            </p>
+            {employee ? (
+              <>
+                {due.map((h) => (
+                  <button
+                    className="notification-row"
+                    key={h.id}
+                    onClick={() => {
+                      setSheet(null)
+                      navigate("equipment")
+                      setEquipmentTab("Due")
+                    }}
+                  >
+                    <div className="attention-icon amber">
+                      <Icon name="clock" />
+                    </div>
+                    <div>
+                      <h3>Return due today</h3>
+                      <p>{itemById(h.itemId).name} is due at 14:00.</p>
+                      <span className="micro">Today · 10:00</span>
+                    </div>
+                    <Icon name="chevron" />
+                  </button>
+                ))}
+                {reserved.map((h) => (
+                  <button
+                    className="notification-row"
+                    key={h.id}
+                    onClick={() =>
+                      setSheet({
+                        type: "access",
+                        ids: [h.id],
+                        stage: 0,
+                        machineId: h.machine,
+                      })
+                    }
+                  >
+                    <div className="attention-icon">
+                      <Icon name="box" />
+                    </div>
+                    <div>
+                      <h3>Your reservation is ready</h3>
+                      <p>
+                        {itemById(h.itemId).name} · {h.due}
+                      </p>
+                    </div>
+                    <Icon name="chevron" />
+                  </button>
+                ))}
+                {ownApprovals.map((a) => (
+                  <div className="notification-row" key={a.id}>
+                    <div className="attention-icon">
+                      <Icon name="shield" />
+                    </div>
+                    <div>
+                      <h3>Access request {a.status.toLowerCase()}</h3>
+                      <p>{itemById(a.itemId).name}</p>
+                    </div>
+                  </div>
+                ))}
+                {!due.length && !reserved.length && !ownApprovals.length && (
+                  <EmptyState
+                    icon="bell"
+                    title="You’re all caught up"
+                    text="Important equipment and access updates will appear here."
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                {isAdmin && (
+                  <button
+                    className="notification-row"
+                    onClick={() => {
+                      setSheet(null)
+                      navigate("approvals")
+                    }}
+                  >
+                    <div className="attention-icon amber">
+                      <Icon name="shield" />
+                    </div>
+                    <div>
+                      <h3>{pending.length} requests need your review</h3>
+                      <p>Equipment access approvals are waiting.</p>
+                    </div>
+                    <Icon name="chevron" />
+                  </button>
+                )}
+                <button
+                  className="notification-row"
+                  onClick={() => {
+                    setSheet(null)
+                    navigate(isAuditor ? "audit" : "machines")
+                  }}
+                >
+                  <div className="attention-icon">
+                    <Icon name="machine" />
+                  </div>
+                  <div>
+                    <h3>Machine availability update</h3>
+                    <p>2 machines are currently offline.</p>
+                  </div>
+                  <Icon name="chevron" />
+                </button>
+              </>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAlertsRead(true)
+                notify("All updates marked as read.")
+                setSheet(null)
+              }}
+            >
+              Mark all as read
+              <Icon name="check" />
+            </Button>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "settings") {
+      const section = sheet.section
+      return {
+        title: section,
+        eyebrow: "YOUR WORKSPACE, YOUR WAY",
+        content:
+          section === "Notifications" ? (
+            <>
+              <p className="sheet-description">
+                Choose which operational reminders you receive.
+              </p>
+              {[
+                {
+                  id: "returns",
+                  title: "Return reminders",
+                  text: "Know when your equipment is due.",
+                },
+                {
+                  id: "reservations",
+                  title: "Reservation updates",
+                  text: "Collection windows and status changes.",
+                },
+                {
+                  id: "operations",
+                  title: "Operational alerts",
+                  text: "Access requests and machine updates.",
+                },
+              ].map((pref) => (
+                <div className="settings-row" key={pref.id}>
+                  <div>
+                    <h3>{pref.title}</h3>
+                    <p>{pref.text}</p>
+                  </div>
+                  <Toggle
+                    checked={
+                      notificationPrefs[
+                        (pref.id as keyof typeof notificationPrefs)
+                      ]
+                    }
+                    label={pref.title}
+                    onChange={() =>
+                      setNotificationPrefs((p) => ({
+                        ...p,
+                        [pref.id]: !p[(pref.id as keyof typeof p)],
+                      }))
+                    }
+                  />
+                </div>
+              ))}
+              <p className="fine-print">
+                Notification preferences apply to this prototype session.
+              </p>
+            </>
+          ) : section === "Preferences" ? (
+            <>
+              <div className="settings-row">
+                <div>
+                  <h3>Reduced motion</h3>
+                  <p>Keep transitions simple and subtle.</p>
+                </div>
+                <Toggle
+                  checked={reducedMotion}
+                  label="Reduce motion"
+                  onChange={() => setReducedMotion(!reducedMotion)}
+                />
+              </div>
+              <div className="settings-row">
+                <div>
+                  <h3>Offline browsing</h3>
+                  <p>Preview cached equipment without connectivity.</p>
+                </div>
+                <Toggle
+                  checked={manualOffline}
+                  label="Offline browsing"
+                  onChange={() => {
+                    setManualOffline(!manualOffline)
+                    if (manualOffline) {
+                      setSyncing(true)
+                      setTimeout(() => setSyncing(false), 1600)
+                    }
+                  }}
+                />
+              </div>
+              <div className="info-block">
+                <Icon name="offline" />
+                <p>
+                  Offline mode keeps your cached workspace available.
+                  Reservations, approvals and confirmations require a
+                  connection.
+                </p>
+              </div>
+            </>
+          ) : section === "Security" ? (
+            <>
+              <div className="info-block">
+                <Icon name="shield" />
+                <p>
+                  Your organization protects access with RFID identification and
+                  a personal PIN.
+                </p>
+              </div>
+              <div className="detail-table">
+                <div>
+                  <span>Authentication</span>
+                  <strong>RFID card + PIN</strong>
+                </div>
+                <div>
+                  <span>Session</span>
+                  <strong>Active on this device</strong>
+                </div>
+                <div>
+                  <span>Access status</span>
+                  <strong>Authorized</strong>
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                onClick={() => setSheet({ type: "forgot" })}
+              >
+                Get PIN reset help
+                <Icon name="arrow" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="detail-table">
+                <div>
+                  <span>Name</span>
+                  <strong>{user!.name}</strong>
+                </div>
+                <div>
+                  <span>Employee ID</span>
+                  <strong>{user!.id}</strong>
+                </div>
+                <div>
+                  <span>RFID card</span>
+                  <strong>{user!.rfid}</strong>
+                </div>
+                <div>
+                  <span>Organization</span>
+                  <strong>ioVend · Facility A</strong>
+                </div>
+                <div>
+                  <span>Department</span>
+                  <strong>{user!.department}</strong>
+                </div>
+              </div>
+              <div className="info-block">
+                <Icon name="lock" />
+                <p>
+                  Your identity and permissions are managed by your company
+                  administrator. Contact the operations desk to update your
+                  details.
+                </p>
+              </div>
+            </>
+          ),
+      }
+    }
+    return null
+  }
+  const modal = renderSheet()
+
+  return (
+    <div className={`workspace-shell ${user ? "signed-in" : ""}`}>
+      <aside className="desktop-story">
+        <Brand light />
+        <div className="story-content">
+          <span className="story-eyebrow">
+            <span />
+            INDUSTRIAL INTELLIGENCE. HUMAN SIMPLICITY.
+          </span>
+          <h1>
+            The right tools.
+            <br />
+            <span>A better workday.</span>
+          </h1>
+          <p>
+            Everything you need to do your best work.
+            <br />
+            Connected, authorized, and ready when you are.
+          </p>
+          <div className="story-machine">
+            <div className="story-orbit" />
+            <EquipmentArt type="machine" />
+            <div className="machine-callout callout-one">
+              <span className="callout-icon">
+                <Icon name="shield" />
+              </span>
+              <div>
+                <strong>Access with confidence</strong>
+                <span>The right permissions. Every time.</span>
+              </div>
+            </div>
+            <div className="machine-callout callout-two">
+              <span className="callout-icon">
+                <Icon name="box" />
+              </span>
+              <div>
+                <strong>Ready for what’s next</strong>
+                <span>Your equipment, connected.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="story-footer">
+          <span>
+            FIND<span className="footer-step">→</span>PREPARE
+            <span className="footer-step">→</span>ACCESS
+            <span className="footer-step">→</span>ACCOUNT
+          </span>
+          <span>BUILT FOR THE WORK AHEAD.</span>
+        </div>
+      </aside>
+      <div className="mobile-shell">
+        {splash ? (
+          <div className="splash">
+            <div className="splash-light" />
+            <Brand />
+            <div className="splash-caption">
+              <span className="splash-progress" />
+              <p>Preparing your workspace…</p>
+            </div>
+          </div>
+        ) : !user ? (
+          <Login
+            onSignIn={signIn}
+            onForgot={() => setSheet({ type: "forgot" })}
+            offline={offline}
+          />
+        ) : (
+          <>
+            <header className="app-header">
+              <Brand />
+              <div className="header-actions">
+                <IconButton
+                  className={`notifications-button ${
+                    !alertsRead ? "unread" : ""
+                  }`}
+                  name="bell"
+                  label="Open notifications"
+                  onClick={() => setSheet({ type: "notifications" })}
+                />
+                <button
+                  className="avatar"
+                  aria-label="Open your profile"
+                  onClick={() => navigate("profile")}
+                >
+                  {user.initials}
+                </button>
+              </div>
+            </header>
+            <main className="app-scroll" key={user.rfid}>
+              {(offline || syncing) && (
+                <div
+                  className={`connection-banner ${syncing ? "syncing" : ""}`}
+                  role="status"
+                >
+                  <Icon name={syncing ? "wifi" : "offline"} />
+                  <span>
+                    {syncing
+                      ? "Syncing your workspace…"
+                      : "You’re offline · Cached workspace available"}
+                  </span>
+                  {manualOffline && (
+                    <button
+                      onClick={() => {
+                        setManualOffline(false)
+                        setSyncing(true)
+                        setTimeout(() => setSyncing(false), 1500)
+                      }}
+                    >
+                      Reconnect
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className={`page-content page-${page}`} key={page}>
+                {renderPage()}
+              </div>
+            </main>
+            <nav className="bottom-dock" aria-label="Primary navigation">
+              {nav.map((tab) => (
+                <button
+                  key={tab.id}
+                  className={page === tab.id ? "active" : ""}
+                  aria-current={page === tab.id ? "page" : undefined}
+                  aria-label={tab.label}
+                  onClick={() => navigate(tab.id)}
+                >
+                  <span className="dock-icon">
+                    <Icon name={tab.icon} />
+                    {tab.id === "approvals" && pending.length > 0 && (
+                      <span className="dock-badge">{pending.length}</span>
+                    )}
+                  </span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+        {modal && (
+          <div className="sheet-backdrop" onClick={() => setSheet(null)}>
+            <section
+              className="sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sheet-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sheet-handle" />
+              <div className="sheet-header">
+                <div>
+                  {modal.eyebrow && (
+                    <span className="eyebrow">{modal.eyebrow}</span>
+                  )}
+                  <h2 id="sheet-title">{modal.title}</h2>
+                </div>
+                <IconButton
+                  name="close"
+                  label="Close dialog"
+                  onClick={() => setSheet(null)}
+                />
+              </div>
+              <div className="sheet-content">{modal.content}</div>
+            </section>
+          </div>
+        )}
+        {toast && (
+          <div className="toast" role="status">
+            <Icon name={toast.includes("offline") ? "offline" : "check"} />
+            <span>{toast}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Search({
+  value,
+  onChange,
+  placeholder,
+  onFilter,
+}: {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  onFilter?: () => void
+}) {
+  return (
+    <div className="search-box">
+      <Icon name="search" />
+      <input
+        type="search"
+        aria-label={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+      {value && (
+        <IconButton
+          name="close"
+          label="Clear search"
+          onClick={() => onChange("")}
+        />
+      )}
+      {onFilter && (
+        <IconButton name="filter" label="Filter equipment" onClick={onFilter} />
+      )}
+    </div>
+  )
+}
+
+function Login({
+  onSignIn,
+  onForgot,
+  offline,
+}: {
+  onSignIn: (user: User) => void
+  onForgot: () => void
+  offline: boolean
+}) {
+  const [rfid, setRfid] = useState("RFID-EMP-001")
+  const [pin, setPin] = useState("1234")
+  const [showPin, setShowPin] = useState(false)
+  const [showDemo, setShowDemo] = useState(false)
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    setError("")
+    if (offline) {
+      setError("You’re offline. Reconnect to sign in securely.")
+      return
+    }
+    const user = users.find((u) => u.rfid === rfid.trim().toUpperCase())
+    if (!user || pin !== "1234") {
+      setError(
+        "We couldn’t verify your card and PIN. Check your details and try again.",
+      )
+      return
+    }
+    setLoading(true)
+    setTimeout(() => onSignIn(user), 650)
+  }
+  return (
+    <main className="login-screen">
+      <header className="login-header">
+        <Brand />
+        <span className="enterprise-label">
+          <Icon name="shield" />
+          SECURE WORKSPACE
+        </span>
+      </header>
+      <div className="login-intro">
+        <span className="eyebrow">A BETTER WAY TO WORK</span>
+        <h1>
+          Everything you need.
+          <br />
+          <span>Ready for your shift.</span>
+        </h1>
+        <p>Your tools. Your access. Your workspace.</p>
+        <div className="login-art">
+          <span className="login-art-orbit" />
+          <EquipmentArt type="wrench" />
+          <div className="login-art-tag">
+            <span />
+            CONNECTED TO YOUR WORKDAY
+          </div>
+          <div className="floating-art-badge">
+            <Icon name="shield" />
+          </div>
+        </div>
+      </div>
+      <section className="login-form-section">
+        <div className="login-form-heading">
+          <h2>Welcome back.</h2>
+          <p>Sign in with your company RFID card.</p>
+        </div>
+        <form onSubmit={submit}>
+          <div className="login-input">
+            <label htmlFor="rfid">RFID card number</label>
+            <div>
+              <Icon name="card" />
+              <input
+                id="rfid"
+                autoComplete="username"
+                autoCapitalize="characters"
+                spellCheck={false}
+                value={rfid}
+                onChange={(e) => {
+                  setRfid(e.target.value)
+                  setError("")
+                }}
+                required
+                placeholder="Enter your RFID card number"
+                aria-invalid={!!error}
+              />
+            </div>
+          </div>
+          <div className="login-input">
+            <div className="pin-label">
+              <label htmlFor="pin">PIN</label>
+              <button type="button" className="text-action" onClick={onForgot}>
+                Forgot PIN?
+              </button>
+            </div>
+            <div>
+              <Icon name="lock" />
+              <input
+                id="pin"
+                type={showPin ? "text" : "password"}
+                inputMode="numeric"
+                autoComplete="current-password"
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  setError("")
+                }}
+                required
+                placeholder="Enter your PIN"
+                aria-invalid={!!error}
+              />
+              <IconButton
+                type="button"
+                name="eye"
+                label={showPin ? "Hide PIN" : "Show PIN"}
+                onClick={() => setShowPin(!showPin)}
+              />
+            </div>
+          </div>
+          {error && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" />
+              {error}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={loading || !rfid.trim() || pin.length < 4}
+          >
+            {loading ? (
+              <>
+                <span className="button-loader" />
+                Verifying your access…
+              </>
+            ) : (
+              <>
+                Sign in to your workspace
+                <Icon name="arrow" />
+              </>
+            )}
+          </Button>
+        </form>
+        <div className="login-security">
+          <Icon name="lock" />
+          <span>Secure access. Automatically tailored to your role.</span>
+        </div>
+        <div className="demo-access">
+          <button
+            className="demo-disclosure"
+            onClick={() => setShowDemo(!showDemo)}
+          >
+            Prototype access · PIN <strong>1234</strong>
+            <Icon name={showDemo ? "minus" : "plus"} />
+          </button>
+          {showDemo && (
+            <div className="demo-credentials">
+              <p>
+                Use an RFID card below. Your permissions load automatically
+                after sign-in.
+              </p>
+              {users.slice(0, 5).map((u) => (
+                <div key={u.rfid}>
+                  <code>{u.rfid}</code>
+                  <span>{u.role}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+      <footer className="login-footer">
+        <span>CONNECTED EQUIPMENT. EMPOWERED PEOPLE.</span>
+        <p>ioVend · Industrial access, intelligently connected.</p>
+      </footer>
+    </main>
+  )
 }
