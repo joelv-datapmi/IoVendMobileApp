@@ -61,9 +61,17 @@ interface SettingsSheet {
   type: "settings"
   section: string
 }
+interface TechnicalSheet {
+  type: "technical"
+  item: Item
+}
+interface InventorySheet {
+  type: "inventory"
+  item: Item
+}
 type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalSheet | TaskSheet | EventSheet | SettingsSheet | {
   type: "pick" | "notifications" | "forgot"
-} | null
+} | TechnicalSheet | InventorySheet | null
 
 const employeeNav = [
   { id: "home", icon: "home", label: "Home" },
@@ -76,6 +84,7 @@ const adminNav = [
   { id: "home", icon: "grid", label: "Overview" },
   { id: "approvals", icon: "shield", label: "Approvals" },
   { id: "machines", icon: "machine", label: "Machines" },
+  { id: "inventory", icon: "box", label: "Inventory" },
   { id: "reports", icon: "report", label: "Reports" },
   { id: "profile", icon: "user", label: "Profile" },
 ]
@@ -87,8 +96,9 @@ const auditorNav = [
   { id: "profile", icon: "user", label: "Profile" },
 ]
 const restockerNav = [
-  { id: "home", icon: "list", label: "Tasks" },
-  { id: "machines", icon: "machine", label: "Machines" },
+  { id: "home", icon: "home", label: "Home" },
+  { id: "tasks", icon: "list", label: "Tasks" },
+  { id: "inventory", icon: "box", label: "Inventory" },
   { id: "activity", icon: "activity", label: "Activity" },
   { id: "profile", icon: "user", label: "Profile" },
 ]
@@ -115,9 +125,26 @@ function Brand({ light = false }: { light?: boolean }) {
   )
 }
 
+function ItemImage({
+  item,
+  className = "",
+}: {
+  item: Item
+  className?: string
+}) {
+  return (
+    <img
+      className={`item-image ${className}`}
+      src={item.image}
+      alt={item.imageAlt}
+    />
+  )
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(getSession)
   const [splash, setSplash] = useState(!user)
+  const [entry, setEntry] = useState<"welcome" | "sign-in">("welcome")
   const [store, setStore] = useState<Store>(loadStore)
   const [page, setPage] = useState(
     () => window.location.hash.slice(1) || "home",
@@ -129,7 +156,6 @@ export default function App() {
   const [syncing, setSyncing] = useState(false)
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("All")
-  const [findMode, setFindMode] = useState("Equipment")
   const [equipmentTab, setEquipmentTab] = useState("With you")
   const [activityFilter, setActivityFilter] = useState("All")
   const [approvalFilter, setApprovalFilter] = useState("Pending")
@@ -147,7 +173,7 @@ export default function App() {
     operations: true,
   })
   const [reducedMotion, setReducedMotion] = useState(false)
-  const [reportPeriod, setReportPeriod] = useState("Today")
+  const [reportPeriod, setReportPeriod] = useState("Daily")
   const [alertsRead, setAlertsRead] = useState(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const offline = !online || manualOffline
@@ -282,6 +308,7 @@ export default function App() {
     setPage(next)
     setQuery("")
     setActivityFilter("All")
+    setFiltersOpen(false)
     document
       .querySelector(".app-scroll")
       ?.scrollTo({ top: 0, behavior: "instant" })
@@ -313,6 +340,7 @@ export default function App() {
       /* Clear the in-memory session as well. */
     }
     setUser(null)
+    setEntry("sign-in")
     setSheet(null)
     setPage("home")
     setManualOffline(false)
@@ -555,8 +583,14 @@ export default function App() {
               <h3>{machine.name}</h3>
               <p>{machine.location}</p>
               <span className="micro">
-                {machine.id} · {machine.distance} away
+                {machine.id} · Last seen {machine.lastCommunication}
               </span>
+              {isAdmin && machine.issue !== "No active issue" && (
+                <span className="machine-issue">
+                  <Icon name="alert" />
+                  {machine.issue}
+                </span>
+              )}
             </div>
             <div className="row-end">
               <span
@@ -589,20 +623,10 @@ export default function App() {
             className="timeline-row"
             onClick={() => setSheet({ type: "event", event })}
           >
-            <div className={`timeline-icon event-${event.kind.toLowerCase()}`}>
-              <Icon
-                name={
-                  event.kind === "Pick"
-                    ? "box"
-                    : event.kind === "Return"
-                      ? "return"
-                      : event.kind === "Reservation"
-                        ? "clock"
-                        : event.kind === "Approval"
-                          ? "shield"
-                          : "list"
-                }
-              />
+            <div
+              className={`timeline-icon timeline-product event-${event.kind.toLowerCase()}`}
+            >
+              <ItemImage item={itemById(event.itemId)} />
             </div>
             <div className="row-main">
               <div className="event-label">
@@ -819,20 +843,54 @@ export default function App() {
                 <Icon name="arrow" />
               </span>
             </div>
-            <EquipmentArt type="drill" />
+            <ItemImage item={itemById("drill")} />
           </button>
         </section>
         <section className="home-section">
           <SectionTitle
-            action="See all"
+            action={reserved.length ? "View equipment" : "Find equipment"}
             onAction={() => {
-              navigate("find")
-              setFindMode("Machines")
+              if (reserved.length) {
+                navigate("equipment")
+                setEquipmentTab("Reserved")
+              } else {
+                navigate("find")
+              }
             }}
           >
-            Around your workspace
+            Ready to collect
           </SectionTitle>
-          {machineList()}
+          {reserved.length ? (
+            <button
+              className="ready-collection surface"
+              onClick={() =>
+                setSheet({
+                  type: "access",
+                  ids: reserved.map((holding) => holding.id),
+                  stage: 0,
+                  machineId: reserved[0].machine,
+                })
+              }
+            >
+              <div className="holding-art">
+                <ItemImage item={itemById(reserved[0].itemId)} />
+              </div>
+              <div className="row-main">
+                <Badge tone="blue">Ready for collection</Badge>
+                <h3>{itemById(reserved[0].itemId).name}</h3>
+                <p>Nearby vending machine · {reserved[0].due}</p>
+              </div>
+              <Icon name="arrow" />
+            </button>
+          ) : (
+            <div className="collection-empty">
+              <Icon name="check" />
+              <div>
+                <h3>No equipment waiting</h3>
+                <p>Your next reservation will appear here.</p>
+              </div>
+            </div>
+          )}
         </section>
         <section className="home-section">
           <SectionTitle action="View all" onAction={() => navigate("activity")}>
@@ -869,17 +927,8 @@ export default function App() {
         <Search
           value={query}
           onChange={setQuery}
-          placeholder={
-            findMode === "Equipment"
-              ? "Search tools, PPE, instruments…"
-              : "Search machines, locations…"
-          }
+          placeholder="Search tools, PPE, instruments…"
           onFilter={() => setFiltersOpen(!filtersOpen)}
-        />
-        <Segments
-          options={["Equipment", "Machines"]}
-          value={findMode}
-          onChange={setFindMode}
         />
         {filtersOpen && (
           <div className="filter-panel surface">
@@ -904,100 +953,94 @@ export default function App() {
             </div>
           </div>
         )}
-        {findMode === "Equipment" ? (
-          <>
-            <div className="category-tabs">
-              {["All", "Tools", "PPE", "Instruments", "Consumables"].map(
-                (c) => (
-                  <button
-                    className={category === c ? "active" : ""}
-                    key={c}
-                    onClick={() => setCategory(c)}
-                  >
-                    {c}
-                  </button>
-                ),
-              )}
-            </div>
-            <div className="result-heading">
-              <span>{found.length} items in your workspace</span>
-              <span>Facility A</span>
-            </div>
-            <div className="equipment-grid">
-              {found.map((item) => (
-                <button
-                  className="catalog-card"
-                  key={item.id}
-                  onClick={() => {
-                    setReason("")
-                    setSheet({ type: "item", item })
-                  }}
-                >
-                  <div className={`catalog-art art-${item.art}`}>
-                    <EquipmentArt type={item.art} />
-                    {item.restricted && (
-                      <span className="restricted-art">
-                        <Icon name="lock" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="catalog-info">
-                    <span className="micro">{item.category}</span>
-                    <h3>{item.name}</h3>
-                    <span
-                      className={`catalog-status ${
-                        item.restricted
-                          ? "restricted"
-                          : !item.stock
-                            ? "unavailable"
-                            : ""
-                      }`}
-                    >
-                      <span />
-                      {item.restricted
-                        ? "Approval required"
-                        : item.stock
-                          ? `${item.stock} available`
-                          : "Out of stock"}
-                    </span>
-                    <div className="catalog-location">
-                      <Icon name="location" />
-                      {item.category === "PPE" ? "Bay 03" : "Bay 04"}
-                      {item.calibrated && <Icon name="shield" />}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-            {!found.length && (
-              <EmptyState
-                icon="search"
-                title="No equipment found"
-                text="Try another search, category or availability filter."
-                action="Clear filters"
-                onAction={() => {
-                  setQuery("")
-                  setCategory("All")
-                  setAvailableOnly(false)
-                  setFacility("All facilities")
+        <>
+          <div className="category-tabs">
+            {["All", "Tools", "PPE", "Instruments", "Consumables"].map((c) => (
+              <button
+                className={category === c ? "active" : ""}
+                key={c}
+                onClick={() => setCategory(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="result-heading">
+            <span>{found.length} items in your workspace</span>
+            <span>Facility A</span>
+          </div>
+          <div className="equipment-grid">
+            {found.map((item) => (
+              <button
+                className="catalog-card"
+                key={item.id}
+                onClick={() => {
+                  setReason("")
+                  setSheet({ type: "item", item })
                 }}
-              />
-            )}
-            <button
-              className="list-shortcut"
-              onClick={() => setSheet({ type: "pick" })}
-            >
-              <Icon name="list" />
-              <span>Your pick list</span>
-              <span className="count-pill">
-                {myPicks.reduce((n, p) => n + p.quantity, 0)}
-              </span>
-              <Icon name="arrow" />
-            </button>
-          </>
-        ) : (
-          machineList()
-        )}
+              >
+                <div className={`catalog-art art-${item.art}`}>
+                  <ItemImage item={item} />
+                  {item.restricted && (
+                    <span className="restricted-art">
+                      <Icon name="lock" />
+                    </span>
+                  )}
+                </div>
+                <div className="catalog-info">
+                  <span className="micro">{item.category}</span>
+                  <h3>{item.name}</h3>
+                  <span
+                    className={`catalog-status ${
+                      item.restricted
+                        ? "restricted"
+                        : !item.stock
+                          ? "unavailable"
+                          : ""
+                    }`}
+                  >
+                    <span />
+                    {item.restricted
+                      ? "Approval required"
+                      : item.stock
+                        ? `${item.stock} available`
+                        : "Out of stock"}
+                  </span>
+                  <div className="catalog-location">
+                    <Icon name="location" />
+                    Available at this location
+                    {item.calibrated && <Icon name="shield" />}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+          {!found.length && (
+            <EmptyState
+              icon="search"
+              title="No equipment found"
+              text="Try another search, category or availability filter."
+              action="Clear filters"
+              onAction={() => {
+                setQuery("")
+                setCategory("All")
+                setAvailableOnly(false)
+                setFacility("All facilities")
+              }}
+            />
+          )}
+          <button
+            className="list-shortcut"
+            onClick={() => setSheet({ type: "pick" })}
+          >
+            <Icon name="list" />
+            <span>Your pick list</span>
+            <span className="count-pill">
+              {myPicks.reduce((n, p) => n + p.quantity, 0)}
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </>
       </>
     )
   }
@@ -1048,7 +1091,7 @@ export default function App() {
               <div className="holding-card surface" key={holding.id}>
                 <div className="holding-top">
                   <div className="holding-art">
-                    <EquipmentArt type={item.art} />
+                    <ItemImage item={item} />
                   </div>
                   <div className="row-main">
                     <Badge
@@ -1255,6 +1298,16 @@ export default function App() {
           </div>
           <Icon name="arrow" />
         </button>
+        <button className="attention-row" onClick={() => navigate("inventory")}>
+          <div className="attention-icon amber">
+            <Icon name="box" />
+          </div>
+          <div>
+            <h3>3 inventory issues</h3>
+            <p>Low stock and one open discrepancy</p>
+          </div>
+          <Icon name="arrow" />
+        </button>
         <div className="bento-grid admin-stats">
           <button
             className="stat-card stat-current"
@@ -1296,7 +1349,7 @@ export default function App() {
               key={a.id}
               onClick={() => openApproval(a)}
             >
-              <EquipmentArt type={itemById(a.itemId).art} />
+              <ItemImage item={itemById(a.itemId)} />
               <div>
                 <span className="eyebrow">ACCESS REQUEST</span>
                 <h3>{itemById(a.itemId).name}</h3>
@@ -1390,7 +1443,7 @@ export default function App() {
               </div>
               <div className="task-product">
                 <div className="holding-art">
-                  <EquipmentArt type={itemById(task.itemId).art} />
+                  <ItemImage item={itemById(task.itemId)} />
                 </div>
                 <div>
                   <h3>{itemById(task.itemId).name}</h3>
@@ -1499,9 +1552,113 @@ export default function App() {
     )
   }
 
+  function inventoryPage() {
+    const targetFor = (item: Item) =>
+      item.category === "PPE" || item.category === "Consumables" ? 30 : 8
+    const filteredItems = items.filter(
+      (item) =>
+        !query ||
+        `${item.name} ${item.sku} ${item.category}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    return (
+      <>
+        <PageTitle
+          title="Inventory"
+          subtitle={
+            isAdmin
+              ? "Stock position, replenishment and discrepancies."
+              : "Review stock before your next replenishment."
+          }
+          eyebrow="OPERATIONAL STOCK"
+        />
+        <Search
+          value={query}
+          onChange={setQuery}
+          placeholder="Search items, SKU or category…"
+        />
+        <div className="inventory-summary">
+          <div>
+            <span>Needs attention</span>
+            <strong>3</strong>
+          </div>
+          <div>
+            <span>On loan</span>
+            <strong>
+              {
+                store.holdings.filter((holding) => holding.state === "Current")
+                  .length
+              }
+            </strong>
+          </div>
+          <div>
+            <span>Discrepancies</span>
+            <strong>1</strong>
+          </div>
+        </div>
+        <div className="inventory-list">
+          {filteredItems.map((item) => {
+            const target = targetFor(item)
+            const onLoan = store.holdings.filter(
+              (holding) =>
+                holding.itemId === item.id && holding.state === "Current",
+            ).length
+            const task = store.tasks.find((entry) => entry.itemId === item.id)
+            const low = item.stock < Math.ceil(target * 0.35)
+            return (
+              <button
+                className="inventory-card surface"
+                key={item.id}
+                onClick={() => setSheet({ type: "inventory", item })}
+              >
+                <div className="inventory-product">
+                  <div className="holding-art">
+                    <ItemImage item={item} />
+                  </div>
+                  <div className="row-main">
+                    <Badge tone={low ? "warning" : "success"}>
+                      {low ? "Below minimum" : "Stock healthy"}
+                    </Badge>
+                    <h3>{item.name}</h3>
+                    <p>
+                      {item.sku} · {item.category}
+                    </p>
+                  </div>
+                  <Icon name="chevron" />
+                </div>
+                <div className="inventory-metrics">
+                  <span>
+                    Current<strong>{item.stock}</strong>
+                  </span>
+                  <span>
+                    Target<strong>{target}</strong>
+                  </span>
+                  <span>
+                    On loan<strong>{onLoan}</strong>
+                  </span>
+                </div>
+                <div className="inventory-foot">
+                  <span>North Tool Crib · Facility A</span>
+                  <span>
+                    {task
+                      ? `Replenishment ${task.status.toLowerCase()}`
+                      : low
+                        ? "Replenishment required"
+                        : "No action required"}
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </>
+    )
+  }
+
   function reportsPage() {
     const reportEvents = store.events.filter(
-      (e) => reportPeriod === "This week" || e.time.startsWith("Today"),
+      (e) => reportPeriod !== "Daily" || e.time.startsWith("Today"),
     )
     const picks = reportEvents.filter((e) => e.kind === "Pick").length
     const returns = reportEvents.filter((e) => e.kind === "Return").length
@@ -1513,10 +1670,47 @@ export default function App() {
           eyebrow="REVIEW. UNDERSTAND. EXPORT."
         />
         <Segments
-          options={["Today", "This week"]}
+          options={["Daily", "Weekly", "Monthly"]}
           value={reportPeriod}
           onChange={setReportPeriod}
         />
+        <button
+          className="report-filter-trigger"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <Icon name="filter" />
+          <span>All facilities · All departments</span>
+          <Icon name={filtersOpen ? "minus" : "plus"} />
+        </button>
+        {filtersOpen && (
+          <div className="filter-panel surface report-filter-panel">
+            <label>
+              Facility
+              <select aria-label="Report facility">
+                <option>All facilities</option>
+                <option>Facility A</option>
+                <option>Facility B</option>
+              </select>
+            </label>
+            <label>
+              Department
+              <select aria-label="Report department">
+                <option>All departments</option>
+                <option>Mechanical Engineering</option>
+                <option>Assembly</option>
+                <option>Inventory & Logistics</option>
+              </select>
+            </label>
+            <label>
+              Cost center
+              <select aria-label="Report cost center">
+                <option>All cost centers</option>
+                <option>CC-204 · Operations</option>
+                <option>CC-201 · Assembly</option>
+              </select>
+            </label>
+          </div>
+        )}
         <div className="report-main">
           <div className="report-heading">
             <span className="eyebrow">WORKSPACE ACTIVITY</span>
@@ -1562,6 +1756,28 @@ export default function App() {
             <span>Equipment returned</span>
           </div>
         </div>
+        <section className="home-section">
+          <SectionTitle>Report coverage</SectionTitle>
+          <div className="report-coverage">
+            {[
+              "Picks",
+              "Returns",
+              "Inventory",
+              "Replenishment",
+              "Machine activity",
+              "Approvals",
+              "Audit",
+              "Consumption",
+              "Cost center",
+              "Department",
+            ].map((report) => (
+              <span key={report}>
+                <Icon name="check" />
+                {report}
+              </span>
+            ))}
+          </div>
+        </section>
         <section className="home-section">
           <SectionTitle>Take the details with you</SectionTitle>
           <p className="section-description">
@@ -1741,6 +1957,7 @@ export default function App() {
             ? taskList()
             : auditorHome()
     if (page === "find" && employee) return findPage()
+    if (page === "tasks" && isRestocker) return taskList()
     if (page === "equipment" && employee) return equipmentPage()
     if (page === "activity") return activityPage(isAuditor)
     if (page === "audit" && isAuditor) return activityPage(true)
@@ -1762,7 +1979,7 @@ export default function App() {
           {approvalList()}
         </>
       )
-    if (page === "machines" && (isAdmin || isRestocker))
+    if (page === "machines" && isAdmin)
       return (
         <>
           <PageTitle
@@ -1786,6 +2003,7 @@ export default function App() {
           {machineList()}
         </>
       )
+    if (page === "inventory" && (isAdmin || isRestocker)) return inventoryPage()
     if (page === "reports" && (isAdmin || isAuditor)) return reportsPage()
     return (
       <EmptyState
@@ -1851,7 +2069,7 @@ export default function App() {
         content: (
           <>
             <div className="detail-product-art">
-              <EquipmentArt type={item.art} />
+              <ItemImage item={item} />
             </div>
             <div className="detail-badges">
               <Badge tone={item.stock ? "success" : "neutral"}>
@@ -1860,14 +2078,26 @@ export default function App() {
               {item.calibrated && <Badge tone="blue">Calibration valid</Badge>}
             </div>
             <p className="sheet-description">{item.detail}</p>
+            <div className="quick-technical">
+              <div>
+                <Icon name="report" />
+                <span>
+                  <strong>Technical</strong>
+                  {item.specifications[0]}
+                </span>
+              </div>
+              <div>
+                <Icon name="shield" />
+                <span>
+                  <strong>Safety</strong>
+                  {item.safety}
+                </span>
+              </div>
+            </div>
             <div className="detail-table">
               <div>
-                <span>Machine</span>
-                <strong>
-                  {item.category === "PPE"
-                    ? "Bay 03 · PPE Station"
-                    : "Bay 04 · Tool Station"}
-                </strong>
+                <span>Collection</span>
+                <strong>Available at this location</strong>
               </div>
               <div>
                 <span>Facility</span>
@@ -1888,6 +2118,14 @@ export default function App() {
                 </div>
               )}
             </div>
+            <Button
+              variant="secondary"
+              onClick={() => setSheet({ type: "technical", item })}
+            >
+              <Icon name="report" />
+              View PDF
+              <Icon name="arrow" />
+            </Button>
             {!authorizedFor(item) ? (
               <>
                 <div className="info-block warning">
@@ -1951,7 +2189,86 @@ export default function App() {
                 </p>
               </>
             )}
+            <p className="image-credit">{item.imageCredit}</p>
           </>
+        ),
+      }
+    }
+    if (sheet.type === "technical") {
+      const item = sheet.item
+      return {
+        title: "Technical reference",
+        eyebrow: `${item.name.toUpperCase()} · ${item.sku}`,
+        content: (
+          <article className="technical-document">
+            <div className="technical-cover">
+              <ItemImage item={item} />
+              <div>
+                <span>{item.category}</span>
+                <h3>{item.name}</h3>
+                <p>{item.reference}</p>
+              </div>
+            </div>
+            <section>
+              <h3>Full description</h3>
+              <p>{item.detail}</p>
+            </section>
+            <section>
+              <h3>Specifications</h3>
+              <ul>
+                {item.specifications.map((specification) => (
+                  <li key={specification}>{specification}</li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h3>Safety information</h3>
+              <p>{item.safety}</p>
+            </section>
+            <section>
+              <h3>Usage guidance</h3>
+              <p>{item.usage}</p>
+            </section>
+            {item.calibrated && (
+              <section>
+                <h3>Calibration & inspection</h3>
+                <p>
+                  Calibration is valid through 12 Dec 2026. Inspect the case,
+                  controls and accessories before use; report any discrepancy
+                  before collection.
+                </p>
+              </section>
+            )}
+            <section>
+              <h3>Manufacturer & documentation</h3>
+              <div className="detail-table">
+                <div>
+                  <span>Manufacturer</span>
+                  <strong>{item.manufacturer}</strong>
+                </div>
+                <div>
+                  <span>Reference</span>
+                  <strong>{item.reference}</strong>
+                </div>
+                <div>
+                  <span>Documentation</span>
+                  <strong>
+                    {item.category === "PPE"
+                      ? "Safety specification & care guide"
+                      : "Operating guide & inspection record"}
+                  </strong>
+                </div>
+              </div>
+            </section>
+            <p className="image-credit">{item.imageCredit}</p>
+            <Button
+              variant="secondary"
+              onClick={() => setSheet({ type: "item", item })}
+            >
+              <Icon name="back" />
+              Back to item
+            </Button>
+          </article>
         ),
       }
     }
@@ -1973,7 +2290,7 @@ export default function App() {
                     return (
                       <div className="pick-item" key={p.itemId}>
                         <div className="small-product-art">
-                          <EquipmentArt type={item.art} />
+                          <ItemImage item={item} />
                         </div>
                         <div className="row-main">
                           <h3>{item.name}</h3>
@@ -2182,7 +2499,7 @@ export default function App() {
         content: (
           <>
             <div className="return-product">
-              <EquipmentArt type={item.art} />
+              <ItemImage item={item} />
               <div>
                 <h3>{item.name}</h3>
                 <p>
@@ -2335,6 +2652,22 @@ export default function App() {
                 <span>Access method</span>
                 <strong>RFID card at the kiosk</strong>
               </div>
+              <div>
+                <span>Last communication</span>
+                <strong>{machine.lastCommunication}</strong>
+              </div>
+              <div>
+                <span>Active issue</span>
+                <strong>{machine.issue}</strong>
+              </div>
+              <div>
+                <span>Severity</span>
+                <strong>{machine.severity}</strong>
+              </div>
+              <div>
+                <span>Maintenance state</span>
+                <strong>{machine.maintenance}</strong>
+              </div>
             </div>
             {machine.status === "Offline" && (
               <div className="info-block warning">
@@ -2344,24 +2677,6 @@ export default function App() {
                   wait for it to reconnect.
                 </p>
               </div>
-            )}
-            {employee && (
-              <Button
-                disabled={machine.status !== "Online"}
-                onClick={() => {
-                  setSheet(null)
-                  navigate("find")
-                  setFindMode("Equipment")
-                  setFacility(
-                    machine.location.startsWith("Facility A")
-                      ? "Facility A"
-                      : "Facility B",
-                  )
-                }}
-              >
-                Browse equipment
-                <Icon name="arrow" />
-              </Button>
             )}
             {isAdmin && (
               <>
@@ -2389,6 +2704,132 @@ export default function App() {
         ),
       }
     }
+    if (sheet.type === "inventory") {
+      const item = sheet.item
+      const target =
+        item.category === "PPE" || item.category === "Consumables" ? 30 : 8
+      const onLoan = store.holdings.filter(
+        (holding) => holding.itemId === item.id && holding.state === "Current",
+      ).length
+      const task = store.tasks.find((entry) => entry.itemId === item.id)
+      const createReplenishment = () => {
+        if (!requireOnline()) return
+        if (task) {
+          notify("A replenishment task already exists for this item.")
+          return
+        }
+        setStore((currentStore) => ({
+          ...currentStore,
+          tasks: [
+            {
+              id: `RS-${Date.now().toString().slice(-4)}`,
+              itemId: item.id,
+              machine: machines[0].id,
+              current: item.stock,
+              target,
+              priority: item.stock < target * 0.25 ? "High priority" : "Normal",
+              status: "To do",
+            },
+            ...currentStore.tasks,
+          ],
+        }))
+        setSheet(null)
+        notify("Replenishment task created and assigned.")
+      }
+      return {
+        title: item.name,
+        eyebrow: `INVENTORY · ${item.sku}`,
+        content: (
+          <>
+            <div className="return-product">
+              <ItemImage item={item} />
+              <div>
+                <h3>{item.name}</h3>
+                <Badge
+                  tone={item.stock < target * 0.35 ? "warning" : "success"}
+                >
+                  {item.stock < target * 0.35
+                    ? "Below minimum"
+                    : "Stock healthy"}
+                </Badge>
+              </div>
+            </div>
+            <div className="detail-table">
+              <div>
+                <span>Location</span>
+                <strong>North Tool Crib · Facility A</strong>
+              </div>
+              <div>
+                <span>Current stock</span>
+                <strong>{item.stock} units</strong>
+              </div>
+              <div>
+                <span>Target / minimum</span>
+                <strong>
+                  {target} / {Math.ceil(target * 0.35)} units
+                </strong>
+              </div>
+              <div>
+                <span>Currently on loan</span>
+                <strong>{onLoan}</strong>
+              </div>
+              <div>
+                <span>Replenishment</span>
+                <strong>{task ? task.status : "Not scheduled"}</strong>
+              </div>
+              <div>
+                <span>Discrepancy</span>
+                <strong>
+                  {item.id === "gloves"
+                    ? "Count variance · 2 units"
+                    : "No open discrepancy"}
+                </strong>
+              </div>
+            </div>
+            {item.id === "gloves" && (
+              <div className="info-block warning">
+                <Icon name="alert" />
+                <p>
+                  The last physical count is two units below the recorded
+                  balance. Review during replenishment.
+                </p>
+              </div>
+            )}
+            {isAdmin ? (
+              <>
+                <Button
+                  disabled={!!task || item.stock >= target || offline}
+                  onClick={createReplenishment}
+                >
+                  <Icon name="plus" />
+                  {task
+                    ? "Replenishment already scheduled"
+                    : "Create replenishment"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => notify("Inventory review recorded.")}
+                >
+                  Review discrepancy
+                  <Icon name="arrow" />
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSheet(null)
+                  navigate("tasks")
+                }}
+              >
+                View replenishment tasks
+                <Icon name="arrow" />
+              </Button>
+            )}
+          </>
+        ),
+      }
+    }
     if (sheet.type === "approval") {
       const a = sheet.approval
       return {
@@ -2397,7 +2838,7 @@ export default function App() {
         content: (
           <>
             <div className="return-product">
-              <EquipmentArt type={itemById(a.itemId).art} />
+              <ItemImage item={itemById(a.itemId)} />
               <div>
                 <h3>{itemById(a.itemId).name}</h3>
                 <Badge tone={a.status === "Pending" ? "warning" : "success"}>
@@ -2415,12 +2856,20 @@ export default function App() {
                 <strong>Mechanical Engineering</strong>
               </div>
               <div>
-                <span>Machine</span>
-                <strong>Bay 04 · Tool Station</strong>
+                <span>Collection point</span>
+                <strong>North Tool Crib · Facility A</strong>
               </div>
               <div>
                 <span>Requested</span>
                 <strong>{a.time}</strong>
+              </div>
+              <div>
+                <span>Cost / threshold</span>
+                <strong>₹48,500 · Supervisor approval above ₹25,000</strong>
+              </div>
+              <div>
+                <span>Policy context</span>
+                <strong>Controlled calibrated instrument · Tier 1</strong>
               </div>
             </div>
             <h3 className="sheet-section-title">Work justification</h3>
@@ -2482,7 +2931,7 @@ export default function App() {
         content: (
           <>
             <div className="return-product">
-              <EquipmentArt type={itemById(task.itemId).art} />
+              <ItemImage item={itemById(task.itemId)} />
               <div>
                 <h3>{itemById(task.itemId).name}</h3>
                 <p>{machines.find((m) => m.id === task.machine)?.name}</p>
@@ -2601,7 +3050,7 @@ export default function App() {
         content: (
           <>
             <div className="return-product">
-              <EquipmentArt type={itemById(event.itemId).art} />
+              <ItemImage item={itemById(event.itemId)} />
               <div>
                 <h3>{itemById(event.itemId).name}</h3>
                 <p>{itemById(event.itemId).sku}</p>
@@ -3013,11 +3462,16 @@ export default function App() {
             </div>
           </div>
         ) : !user ? (
-          <Login
-            onSignIn={signIn}
-            onForgot={() => setSheet({ type: "forgot" })}
-            offline={offline}
-          />
+          entry === "welcome" ? (
+            <GetStarted onContinue={() => setEntry("sign-in")} />
+          ) : (
+            <Login
+              onSignIn={signIn}
+              onForgot={() => setSheet({ type: "forgot" })}
+              onBack={() => setEntry("welcome")}
+              offline={offline}
+            />
+          )
         ) : (
           <>
             <header className="app-header">
@@ -3163,13 +3617,60 @@ function Search({
   )
 }
 
+function GetStarted({ onContinue }: { onContinue: () => void }) {
+  return (
+    <main className="login-screen welcome-screen">
+      <header className="login-header">
+        <Brand />
+        <span className="enterprise-label">
+          <Icon name="shield" />
+          INDUSTRIAL ACCESS
+        </span>
+      </header>
+      <div className="login-intro">
+        <span className="eyebrow">A BETTER WAY TO WORK</span>
+        <h1>
+          Everything you need.
+          <br />
+          <span>Ready for your shift.</span>
+        </h1>
+        <p>Your tools. Your access. Your workspace.</p>
+        <div className="login-art">
+          <span className="login-art-orbit" />
+          <ItemImage item={itemById("wrench")} />
+          <div className="login-art-tag">
+            <span />
+            CONNECTED TO YOUR WORKDAY
+          </div>
+          <div className="floating-art-badge">
+            <Icon name="shield" />
+          </div>
+        </div>
+      </div>
+      <section className="get-started-action">
+        <Button onClick={onContinue}>
+          Get started
+          <Icon name="arrow" />
+        </Button>
+        <p>Secure access automatically loads your role and permissions.</p>
+      </section>
+      <footer className="login-footer">
+        <span>CONNECTED EQUIPMENT. EMPOWERED PEOPLE.</span>
+        <p>ioVend · Industrial access, intelligently connected.</p>
+      </footer>
+    </main>
+  )
+}
+
 function Login({
   onSignIn,
   onForgot,
+  onBack,
   offline,
 }: {
   onSignIn: (user: User) => void
   onForgot: () => void
+  onBack: () => void
   offline: boolean
 }) {
   const [rfid, setRfid] = useState("RFID-EMP-001")
@@ -3198,34 +3699,15 @@ function Login({
   return (
     <main className="login-screen">
       <header className="login-header">
-        <Brand />
+        <IconButton name="back" label="Back to get started" onClick={onBack} />
         <span className="enterprise-label">
           <Icon name="shield" />
           SECURE WORKSPACE
         </span>
       </header>
-      <div className="login-intro">
-        <span className="eyebrow">A BETTER WAY TO WORK</span>
-        <h1>
-          Everything you need.
-          <br />
-          <span>Ready for your shift.</span>
-        </h1>
-        <p>Your tools. Your access. Your workspace.</p>
-        <div className="login-art">
-          <span className="login-art-orbit" />
-          <EquipmentArt type="wrench" />
-          <div className="login-art-tag">
-            <span />
-            CONNECTED TO YOUR WORKDAY
-          </div>
-          <div className="floating-art-badge">
-            <Icon name="shield" />
-          </div>
-        </div>
-      </div>
       <section className="login-form-section">
         <div className="login-form-heading">
+          <Brand />
           <h2>Welcome back.</h2>
           <p>Sign in with your company RFID card.</p>
         </div>

@@ -1,3 +1,10 @@
+import bitSetImage from "./imports/equipment/precision-bit-set.jpg"
+import drillImage from "./imports/equipment/cordless-drill.jpg"
+import glovesImage from "./imports/equipment/safety-gloves.jpg"
+import helmetImage from "./imports/equipment/safety-helmet.jpg"
+import meterImage from "./imports/equipment/multimeter.jpg"
+import wrenchImage from "./imports/equipment/torque-wrench.jpg"
+
 export type Role = "Employee" | "Kiosk Employee" | "Company Admin" | "Restocker" | "Auditor" | "Super Admin" | "Maintenance"
 export type User = {
   name: string
@@ -14,9 +21,17 @@ export type Item = {
   name: string
   category: string
   art: string
+  image: string
+  imageAlt: string
+  imageCredit: string
   stock: number
   sku: string
   detail: string
+  specifications: string[]
+  safety: string
+  usage: string
+  manufacturer: string
+  reference: string
   restricted?: boolean
   calibrated?: boolean
 }
@@ -146,10 +161,25 @@ export const items: Item[] = [
     name: "Digital Torque Wrench",
     category: "Tools",
     art: "wrench",
+    image: wrenchImage,
+    imageAlt: "Industrial torque wrench on a work surface",
+    imageCredit: "Equipment image · Tekton / Unsplash",
     stock: 4,
     sku: "TL-0241",
     detail:
       "Precision tightening for critical assemblies. 5–60 Nm range, ±2% accuracy. Serialized equipment.",
+    specifications: [
+      "5–60 Nm operating range",
+      "±2% clockwise accuracy",
+      "3/8 inch drive",
+      "Serialized asset",
+    ],
+    safety:
+      "Inspect the drive and handle before use. Wear eye protection and never exceed the rated torque range.",
+    usage:
+      "Select the approved torque value, tighten steadily, and stop at the audible and haptic alert.",
+    manufacturer: "Norbar Industrial Tools",
+    reference: "Model TTi60 · Asset standard TL-SPEC-24",
     calibrated: true,
   },
   {
@@ -157,20 +187,50 @@ export const items: Item[] = [
     name: "Cordless Drill · 18V",
     category: "Tools",
     art: "drill",
+    image: drillImage,
+    imageAlt: "Cordless industrial drill on a workbench",
+    imageCredit: "Equipment image · Syed Hussaini / Unsplash",
     stock: 6,
     sku: "TL-0183",
     detail:
       "Brushless 18V drill with 2-speed gearing, 13 mm chuck and charged battery. For general assembly tasks.",
+    specifications: [
+      "18V brushless motor",
+      "13 mm keyless chuck",
+      "Two-speed gearbox",
+      "Battery and side handle included",
+    ],
+    safety:
+      "Wear eye protection, secure the workpiece and remove the battery before changing bits.",
+    usage:
+      "Confirm the correct bit and speed, then collect the charged battery with the tool.",
+    manufacturer: "DeWalt Industrial",
+    reference: "18V XR platform · Reference TL-0183",
   },
   {
     id: "meter",
     name: "Digital Multimeter",
     category: "Instruments",
     art: "meter",
+    image: meterImage,
+    imageAlt: "Digital multimeter on an electronics work surface",
+    imageCredit: "Equipment image · Nekhil R / Unsplash",
     stock: 3,
     sku: "IN-0082",
     detail:
       "True RMS measurement, CAT III 600V rating. Includes test leads. Calibration valid through 12 Dec 2026.",
+    specifications: [
+      "True RMS measurement",
+      "CAT III 600V",
+      "Auto-ranging display",
+      "Test leads included",
+    ],
+    safety:
+      "Verify the meter and leads on a known source before testing. Observe the CAT rating and PPE procedure.",
+    usage:
+      "Select the correct function before connecting leads. Return the instrument with leads secured.",
+    manufacturer: "Fluke Corporation",
+    reference: "Model 117 · Calibration record CAL-0082",
     calibrated: true,
   },
   {
@@ -178,30 +238,75 @@ export const items: Item[] = [
     name: "Cut-resistant Gloves",
     category: "PPE",
     art: "gloves",
+    image: glovesImage,
+    imageAlt: "Industrial safety gloves with hand tools",
+    imageCredit: "Equipment image · Matthew Moloney / Unsplash",
     stock: 24,
     sku: "PE-0106",
     detail:
       "EN 388 level D cut resistance. Size L. Breathable liner and nitrile-coated grip for precision handling.",
+    specifications: [
+      "EN 388 cut level D",
+      "Size L",
+      "Nitrile-coated palm",
+      "Breathable seamless liner",
+    ],
+    safety:
+      "Inspect for cuts or contamination before use. Replace immediately if the coating or liner is damaged.",
+    usage:
+      "Use for dry mechanical handling. Not approved for chemical or electrical protection.",
+    manufacturer: "Ansell Industrial Safety",
+    reference: "PPE standard PPE-GL-D · Lot PE-0106",
   },
   {
     id: "helmet",
     name: "Safety Helmet",
     category: "PPE",
     art: "helmet",
+    image: helmetImage,
+    imageAlt: "Industrial safety helmet and protective work equipment",
+    imageCredit: "Equipment image · Matthew Moloney / Unsplash",
     stock: 12,
     sku: "PE-0024",
     detail:
       "IS 2925 compliant industrial safety helmet with adjustable 6-point harness. Assigned by your organization.",
+    specifications: [
+      "IS 2925 compliant",
+      "Six-point harness",
+      "Adjustable ratchet",
+      "Replaceable sweatband",
+    ],
+    safety:
+      "Inspect the shell and harness before every shift. Remove from service after impact or visible damage.",
+    usage:
+      "Adjust the ratchet for a secure fit and keep the chin strap fastened in designated zones.",
+    manufacturer: "3M Personal Safety",
+    reference: "PPE helmet standard HS-2925",
   },
   {
     id: "calibrator",
     name: "Precision Calibrator",
     category: "Instruments",
     art: "meter",
+    image: meterImage,
+    imageAlt: "Precision electronic calibration instrument",
+    imageCredit: "Equipment image · Nekhil R / Unsplash",
     stock: 2,
     sku: "IN-0096",
     detail:
       "High-precision process calibration instrument. Controlled equipment: supervisor approval is required.",
+    specifications: [
+      "4–20 mA process output",
+      "0.02% base accuracy",
+      "Isolated measurement",
+      "Serialized calibration asset",
+    ],
+    safety:
+      "Authorized technicians only. Confirm circuit isolation and the approved calibration procedure before connection.",
+    usage:
+      "Use only against the current work order. Record as-found and as-left values before return.",
+    manufacturer: "Fluke Calibration",
+    reference: "Process calibrator · CAL-PROC-0096",
     restricted: true,
     calibrated: true,
   },
@@ -210,28 +315,50 @@ export const items: Item[] = [
     name: "Precision Bit Set",
     category: "Consumables",
     art: "drill",
+    image: bitSetImage,
+    imageAlt: "Precision screwdriver bit set",
+    imageCredit: "Equipment image · Matt Artz / Unsplash",
     stock: 0,
     sku: "CO-0071",
     detail:
       "32-piece precision driver bit set. New stock expected tomorrow morning.",
+    specifications: [
+      "32 precision bits",
+      "Magnetic bit holder",
+      "Impact-resistant case",
+      "Consumable tool set",
+    ],
+    safety: "Match the bit to the fastener and discard worn or damaged bits.",
+    usage:
+      "Select the exact bit profile to prevent cam-out and component damage.",
+    manufacturer: "Wiha Tools",
+    reference: "Precision bit kit · CO-0071",
   },
 ]
 export const machines = [
   {
     id: "VM-A1-004",
-    name: "Bay 04 · Tool Station",
-    location: "Facility A · Ground floor",
+    name: "North Tool Crib",
+    location: "Facility A · Ground floor · North production",
     distance: "120 m",
     status: "Online",
     stock: 86,
+    lastCommunication: "38 seconds ago",
+    issue: "No active issue",
+    severity: "Normal",
+    maintenance: "Inspection due 18 Oct",
   },
   {
     id: "VM-A1-003",
-    name: "Bay 03 · PPE Station",
-    location: "Facility A · Assembly line",
+    name: "Assembly PPE Point",
+    location: "Facility A · Main assembly line",
     distance: "240 m",
     status: "Online",
     stock: 62,
+    lastCommunication: "1 minute ago",
+    issue: "Low glove stock",
+    severity: "Warning",
+    maintenance: "Operational",
   },
   {
     id: "VM-B1-002",
@@ -240,6 +367,10 @@ export const machines = [
     distance: "650 m",
     status: "Offline",
     stock: 38,
+    lastCommunication: "27 minutes ago",
+    issue: "Controller not responding",
+    severity: "Critical",
+    maintenance: "Service ticket MNT-208 open",
   },
   {
     id: "VM-A2-004",
@@ -248,6 +379,10 @@ export const machines = [
     distance: "380 m",
     status: "Offline",
     stock: 54,
+    lastCommunication: "12 minutes ago",
+    issue: "Network connection unavailable",
+    severity: "Warning",
+    maintenance: "Remote check requested",
   },
 ]
 export const itemById = (id: string) => items.find((item) => item.id === id)!
