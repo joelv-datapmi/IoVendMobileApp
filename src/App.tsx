@@ -3630,7 +3630,6 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
   return (
     <main className="login-screen welcome-screen">
       <div className="login-intro">
-        <span className="eyebrow">A BETTER WAY TO WORK</span>
         <h1>
           Everything you need.
           <br />
