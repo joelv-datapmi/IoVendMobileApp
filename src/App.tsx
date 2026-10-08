@@ -24,6 +24,7 @@ import {
 } from "./data"
 import type { Approval, Event, Holding, Item, Store, Task, User } from "./data"
 import appIcon from "./imports/IOVend_App_Icon_1024.png"
+import onboardingHero from "./imports/iovend-onboarding-hero.webp"
 
 interface ItemSheet {
   type: "item"
@@ -3645,7 +3646,11 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
         <p>Your tools. Your access. Your workspace.</p>
         <div className="login-art">
           <span className="login-art-orbit" />
-          <ItemImage item={itemById("wrench")} />
+          <img
+            className="item-image onboarding-hero-image"
+            src={onboardingHero}
+            alt="ioVend industrial tools and personal protective equipment"
+          />
           <div className="login-art-tag">
             <span />
             CONNECTED TO YOUR WORKDAY
