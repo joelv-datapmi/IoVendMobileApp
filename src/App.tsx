@@ -2018,6 +2018,10 @@ export default function App() {
   function renderSheet(): {
     title: string
     eyebrow?: string
+    back?: {
+      label: string
+      onClick: () => void
+    }
     content: ReactNode
   } | null {
     if (!sheet) return null
@@ -2199,6 +2203,10 @@ export default function App() {
       return {
         title: "Technical reference",
         eyebrow: `${item.name.toUpperCase()} · ${item.sku}`,
+        back: {
+          label: "Back to item",
+          onClick: () => setSheet({ type: "item", item }),
+        },
         content: (
           <article className="technical-document">
             <div className="technical-cover">
@@ -2261,13 +2269,6 @@ export default function App() {
               </div>
             </section>
             <p className="image-credit">{item.imageCredit}</p>
-            <Button
-              variant="secondary"
-              onClick={() => setSheet({ type: "item", item })}
-            >
-              <Icon name="back" />
-              Back to item
-            </Button>
           </article>
         ),
       }
@@ -3554,8 +3555,15 @@ export default function App() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="sheet-handle" />
-              <div className="sheet-header">
-                <div>
+              <div className={`sheet-header ${modal.back ? "has-back" : ""}`}>
+                {modal.back && (
+                  <IconButton
+                    name="back"
+                    label={modal.back.label}
+                    onClick={modal.back.onClick}
+                  />
+                )}
+                <div className="sheet-title-block">
                   {modal.eyebrow && (
                     <span className="eyebrow">{modal.eyebrow}</span>
                   )}
