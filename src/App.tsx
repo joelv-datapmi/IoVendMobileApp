@@ -3629,13 +3629,6 @@ function Search({
 function GetStarted({ onContinue }: { onContinue: () => void }) {
   return (
     <main className="login-screen welcome-screen">
-      <header className="login-header">
-        <Brand />
-        <span className="enterprise-label">
-          <Icon name="shield" />
-          INDUSTRIAL ACCESS
-        </span>
-      </header>
       <div className="login-intro">
         <span className="eyebrow">A BETTER WAY TO WORK</span>
         <h1>
@@ -3645,19 +3638,11 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
         </h1>
         <p>Your tools. Your access. Your workspace.</p>
         <div className="login-art">
-          <span className="login-art-orbit" />
           <img
             className="item-image onboarding-hero-image"
             src={onboardingHero}
             alt="ioVend industrial tools and personal protective equipment"
           />
-          <div className="login-art-tag">
-            <span />
-            CONNECTED TO YOUR WORKDAY
-          </div>
-          <div className="floating-art-badge">
-            <Icon name="shield" />
-          </div>
         </div>
       </div>
       <section className="get-started-action">
@@ -3665,12 +3650,7 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
           Get started
           <Icon name="arrow" />
         </Button>
-        <p>Secure access automatically loads your role and permissions.</p>
       </section>
-      <footer className="login-footer">
-        <span>CONNECTED EQUIPMENT. EMPOWERED PEOPLE.</span>
-        <p>ioVend · Industrial access, intelligently connected.</p>
-      </footer>
     </main>
   )
 }
