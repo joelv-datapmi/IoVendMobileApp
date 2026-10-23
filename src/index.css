@@ -951,7 +951,7 @@ body { letter-spacing: -.006em; }
 .welcome-screen .login-intro > .eyebrow { margin-bottom: 12px; color: #60718a; }
 .welcome-screen .login-intro h1 { font-size: clamp(32px, 8.8vw, 38px); line-height: 1.06; }
 .welcome-screen .get-started-action { padding: 24px 20px 0; }
-.welcome-screen .get-started-action .button { min-height: 56px; justify-content: flex-start; border-radius: 17px; padding-inline: 20px; font-size: 15px; text-align: left; }
+.welcome-screen .get-started-action .button { min-height: 56px; align-items: center; justify-content: center; border-radius: 17px; padding-inline: 20px; font-size: 15px; text-align: left; }
 .welcome-screen .get-started-action .button .icon { margin-left: auto; }
 .login-form-section form > .button { min-height: 58px; border-radius: 16px; font-size: 14px; }
 .login-form-section form > .button .icon,
