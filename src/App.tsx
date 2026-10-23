@@ -1264,18 +1264,24 @@ export default function App() {
           </div>
         </div>
         <section className="admin-hero">
-          <span className="hero-eyebrow">FACILITY A · OPERATIONS</span>
+          <span className="hero-eyebrow">OPERATIONAL HEALTH</span>
           <h2>
-            Keep your
+            Action is
             <br />
-            workspace moving.
+            required today.
           </h2>
+          <p>
+            Approvals, machine availability, and stock exceptions need review.
+          </p>
           <div className="admin-hero-footer">
             <span>
               <span className="status-dot" />
-              Last updated just now
+              Live across Facility A
             </span>
-            <Icon name="activity" />
+            <span>
+              Review below
+              <Icon name="arrow" />
+            </span>
           </div>
         </section>
         <SectionTitle>Needs your attention</SectionTitle>
@@ -1309,37 +1315,6 @@ export default function App() {
           </div>
           <Icon name="arrow" />
         </button>
-        <div className="bento-grid admin-stats">
-          <button
-            className="stat-card stat-current"
-            onClick={() => navigate("machines")}
-          >
-            <div className="stat-head">
-              <Icon name="machine" />
-              <Icon name="arrow" />
-            </div>
-            <div className="stat-number">
-              2<span>/ 4</span>
-            </div>
-            <h3>Machines online</h3>
-            <p>Review machine health</p>
-          </button>
-          <button
-            className="stat-card stat-reserved"
-            onClick={() => navigate("reports")}
-          >
-            <div className="stat-head">
-              <Icon name="report" />
-              <Icon name="arrow" />
-            </div>
-            <div className="stat-number">
-              {store.events.filter((e) => e.kind === "Pick").length}
-              <span>picks</span>
-            </div>
-            <h3>Activity today</h3>
-            <p>Operational summary</p>
-          </button>
-        </div>
         <section className="home-section">
           <SectionTitle action="Review" onAction={() => navigate("approvals")}>
             Waiting for your review
@@ -3630,6 +3605,7 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
   return (
     <main className="login-screen welcome-screen">
       <div className="login-intro">
+        <span className="eyebrow">A BETTER WAY TO WORK</span>
         <h1>
           Everything you need.
           <br />
@@ -3772,7 +3748,7 @@ function Login({
               </>
             ) : (
               <>
-                Sign in to your workspace
+                Sign in
                 <Icon name="arrow" />
               </>
             )}
