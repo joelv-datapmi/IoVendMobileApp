@@ -71,7 +71,7 @@ interface InventorySheet {
   item: Item
 }
 type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalSheet | TaskSheet | EventSheet | SettingsSheet | {
-  type: "pick" | "notifications" | "forgot" | "biometric"
+  type: "pick" | "notifications" | "requests" | "forgot" | "biometric"
 } | TechnicalSheet | InventorySheet | null
 
 const employeeNav = [
@@ -170,6 +170,7 @@ export default function App() {
   const [discrepancy, setDiscrepancy] = useState("")
   const [pickListName, setPickListName] = useState("Morning maintenance")
   const [handoffMethod, setHandoffMethod] = useState("QR code")
+  const [profilePhoto, setProfilePhoto] = useState("")
   const [notificationPrefs, setNotificationPrefs] = useState({
     returns: true,
     reservations: true,
@@ -201,6 +202,10 @@ export default function App() {
   const myPicks = store.pickList.filter(owns)
   const current = myHoldings.filter((h) => h.state === "Current")
   const reserved = myHoldings.filter((h) => h.state === "Reserved")
+  const readyToCollect = reserved.filter((h) => h.due.startsWith("Approved"))
+  const plannedReservations = reserved.filter(
+    (h) => !h.due.startsWith("Approved"),
+  )
   const due = current.filter((h) => h.due.startsWith("Today"))
   const pending = store.approvals.filter((a) => a.status === "Pending")
   const myApprovals = store.approvals.filter((a) => a.name === user?.name)
@@ -783,7 +788,7 @@ export default function App() {
           <div className="employee-metrics">
             <button
               className="employee-metric metric-requests"
-              onClick={() => setSheet({ type: "notifications" })}
+              onClick={() => setSheet({ type: "requests" })}
             >
               <span className="metric-icon">
                 <Icon name="list" />
@@ -840,40 +845,47 @@ export default function App() {
             </button>
           </div>
         </section>
-        <section className="home-section request-overview">
-          <SectionTitle>Requests and collection</SectionTitle>
-          <div className="request-state-grid">
-            <button
-              onClick={() => {
-                navigate("equipment")
-                setEquipmentTab("Reserved")
-              }}
-            >
-              <Badge tone="blue">Reservations</Badge>
-              <strong>{reserved.length}</strong>
-              <span>Planned collections</span>
-            </button>
-            <button onClick={() => setSheet({ type: "notifications" })}>
-              <Badge tone="neutral">Additional requests</Badge>
-              <strong>{myApprovals.length}</strong>
-              <span>Restricted or out of stock</span>
-            </button>
-            <button onClick={() => setSheet({ type: "notifications" })}>
-              <Badge tone="warning">In process</Badge>
-              <strong>{pendingRequests.length}</strong>
-              <span>Awaiting a decision</span>
-            </button>
-            <button
-              onClick={() => {
-                navigate("equipment")
-                setEquipmentTab("Reserved")
-              }}
-            >
-              <Badge tone="success">Ready to collect</Badge>
-              <strong>{reserved.length}</strong>
-              <span>Approved and available</span>
-            </button>
-          </div>
+        <section className="employee-actions">
+          <button onClick={() => setSheet({ type: "requests" })}>
+            <span className="action-icon action-info">
+              <Icon name="list" />
+            </span>
+            <div>
+              <strong>Review requests</strong>
+              <span>Reservations, Additional Requests, and decisions</span>
+            </div>
+            <Icon name="chevron" />
+          </button>
+          <button
+            onClick={() => {
+              navigate("equipment")
+              setEquipmentTab("Reserved")
+            }}
+          >
+            <span className="action-icon action-success">
+              <Icon name="box" />
+            </span>
+            <div>
+              <strong>Collect approved equipment</strong>
+              <span>Open QR or NFC kiosk handoff</span>
+            </div>
+            <Icon name="chevron" />
+          </button>
+          <button
+            onClick={() => {
+              navigate("equipment")
+              setEquipmentTab("Due")
+            }}
+          >
+            <span className="action-icon action-warning">
+              <Icon name="return" />
+            </span>
+            <div>
+              <strong>Prepare a return</strong>
+              <span>Review due items and confirm condition</span>
+            </div>
+            <Icon name="chevron" />
+          </button>
         </section>
         {!!due.length && (
           <section className="return-reminder">
@@ -1342,6 +1354,12 @@ export default function App() {
       return item.stock > 0 && item.stock < Math.ceil(target * 0.35)
     }).length
     const stockouts = items.filter((item) => item.stock === 0).length
+    const attentionCount =
+      pending.length +
+      (machines.length - onlineMachines) +
+      stockouts +
+      belowMinimum +
+      2
     return (
       <>
         <div className="greeting">
@@ -1352,6 +1370,10 @@ export default function App() {
         </div>
         <section className="admin-hero">
           <span className="hero-eyebrow">OPERATIONAL HEALTH</span>
+          <div className="admin-attention-count">
+            <strong>{attentionCount}</strong>
+            <span>items need attention</span>
+          </div>
           <div className="admin-machine-summary">
             <strong>
               {onlineMachines}
@@ -1849,26 +1871,28 @@ export default function App() {
             <span>Equipment returned</span>
           </div>
         </div>
-        <section className="home-section">
-          <SectionTitle>Report coverage</SectionTitle>
-          <div className="report-coverage">
-            {[
-              "Picks",
-              "Returns",
-              "Inventory",
-              "Replenishment",
-              "Machine activity",
-              "Approvals",
-              "Audit",
-              "Consumption",
-              "Cost center",
-              "Department",
-            ].map((report) => (
-              <span key={report}>
-                <Icon name="check" />
-                {report}
-              </span>
-            ))}
+        <section className="home-section report-insights">
+          <SectionTitle>Key changes and exceptions</SectionTitle>
+          <div className="report-insight">
+            <span className="attention-icon">
+              <Icon name="activity" />
+            </span>
+            <div>
+              <strong>Returns remain within the expected range</strong>
+              <p>
+                {returns} completed during this {reportPeriod.toLowerCase()}{" "}
+                period.
+              </p>
+            </div>
+          </div>
+          <div className="report-insight report-exception">
+            <span className="attention-icon amber">
+              <Icon name="alert" />
+            </span>
+            <div>
+              <strong>Inventory exception requires review</strong>
+              <p>One stockout and one open discrepancy need action.</p>
+            </div>
           </div>
         </section>
         <section className="home-section">
@@ -1902,10 +1926,6 @@ export default function App() {
             </Button>
           </div>
         </section>
-        <section className="home-section">
-          <SectionTitle>Included records</SectionTitle>
-          {eventList(reportEvents.slice(0, 3))}
-        </section>
       </>
     )
   }
@@ -1919,7 +1939,11 @@ export default function App() {
         />
         <section className="profile-card">
           <div className="profile-avatar">
-            {user!.initials}
+            {profilePhoto ? (
+              <img src={profilePhoto} alt={`${user!.name} profile`} />
+            ) : (
+              user!.initials
+            )}
             <span>
               <Icon name="check" />
             </span>
@@ -1929,13 +1953,40 @@ export default function App() {
           <Badge tone="blue">{user!.role}</Badge>
           <div className="profile-identities">
             <div>
-              <span>EMPLOYEE ID</span>
+              <span>{isAdmin ? "ADMIN ID" : "EMPLOYEE ID"}</span>
               <strong>{user!.id}</strong>
             </div>
             <div>
               <span>RFID CARD</span>
               <strong>{user!.rfid}</strong>
             </div>
+          </div>
+          <div className="profile-photo-actions">
+            <label className="profile-photo-action">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  setProfilePhoto(URL.createObjectURL(file))
+                  notify("Profile photo updated.")
+                }}
+              />
+              <Icon name="camera" />
+              {profilePhoto ? "Change photo" : "Add profile photo"}
+            </label>
+            {profilePhoto && (
+              <button
+                className="remove-photo"
+                onClick={() => {
+                  setProfilePhoto("")
+                  notify("Profile photo removed.")
+                }}
+              >
+                Remove
+              </button>
+            )}
           </div>
         </section>
         <div className="access-status">
@@ -1947,6 +1998,10 @@ export default function App() {
           <span className="status-dot" />
         </div>
         <section className="profile-details">
+          <div>
+            <span>Organization</span>
+            <strong>ioVend · Facility A</strong>
+          </div>
           <div>
             <span>Department</span>
             <strong>{user!.department}</strong>
@@ -2001,7 +2056,7 @@ export default function App() {
             </button>
           ))}
         </section>
-        <Button variant="ghost" className="sign-out" onClick={signOut}>
+        <Button variant="danger" className="sign-out" onClick={signOut}>
           <Icon name="logout" />
           Sign out
         </Button>
@@ -2158,6 +2213,66 @@ export default function App() {
             </div>
             <Button onClick={() => setSheet(null)}>
               Back to sign in
+              <Icon name="arrow" />
+            </Button>
+          </>
+        ),
+      }
+    if (sheet.type === "requests")
+      return {
+        title: "Your requests",
+        eyebrow: "PLAN. REQUEST. COLLECT.",
+        content: (
+          <>
+            <p className="sheet-description">
+              Reservations and Additional Requests follow different paths. Track
+              each next step here.
+            </p>
+            <div className="request-sheet-list">
+              <button
+                onClick={() => {
+                  setSheet(null)
+                  navigate("equipment")
+                  setEquipmentTab("Reserved")
+                }}
+              >
+                <Badge tone="blue">Reservations</Badge>
+                <strong>{plannedReservations.length}</strong>
+                <span>Equipment planned for collection</span>
+                <Icon name="chevron" />
+              </button>
+              <div>
+                <Badge tone="neutral">Additional Requests</Badge>
+                <strong>{myApprovals.length}</strong>
+                <span>Restricted, rationed, or out-of-stock items</span>
+                <Icon name="chevron" />
+              </div>
+              <div>
+                <Badge tone="warning">In Process</Badge>
+                <strong>{pendingRequests.length}</strong>
+                <span>Waiting for an administrator decision</span>
+                <Icon name="clock" />
+              </div>
+              <button
+                onClick={() => {
+                  setSheet(null)
+                  navigate("equipment")
+                  setEquipmentTab("Reserved")
+                }}
+              >
+                <Badge tone="success">Ready to Collect</Badge>
+                <strong>{readyToCollect.length}</strong>
+                <span>Approved and allocated for collection</span>
+                <Icon name="chevron" />
+              </button>
+            </div>
+            <Button
+              onClick={() => {
+                setSheet(null)
+                navigate("find")
+              }}
+            >
+              Find equipment
               <Icon name="arrow" />
             </Button>
           </>
@@ -3716,10 +3831,25 @@ export default function App() {
         {splash ? (
           <div className="splash">
             <div className="splash-light" />
-            <Brand />
-            <div className="splash-caption">
+            <div className="splash-content">
+              <Brand />
+              <span className="eyebrow">SECURE MOBILE WORKSPACE</span>
+              <h1>
+                {user ? "Preparing your access." : "Loading your workspace."}
+              </h1>
+              <p>
+                {user
+                  ? "Loading your role, permissions, and equipment."
+                  : "Getting ioVend ready for your workday."}
+              </p>
+            </div>
+            <div className="splash-status" role="status">
+              <div>
+                <span className="splash-spinner" />
+                <strong>Loading workspace…</strong>
+              </div>
               <span className="splash-progress" />
-              <p>Preparing your workspace…</p>
+              <p>ioVend keeps your operational access ready and accountable.</p>
             </div>
           </div>
         ) : !user ? (
@@ -3751,7 +3881,11 @@ export default function App() {
                   aria-label="Open your profile"
                   onClick={() => navigate("profile")}
                 >
-                  {user.initials}
+                  {profilePhoto ? (
+                    <img src={profilePhoto} alt="" />
+                  ) : (
+                    user.initials
+                  )}
                 </button>
               </div>
             </header>
