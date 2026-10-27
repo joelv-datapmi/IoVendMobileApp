@@ -74,7 +74,20 @@ interface ProblemSheet {
   type: "problem"
   item?: Item
 }
-type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalSheet | TaskSheet | EventSheet | SettingsSheet | ProblemSheet | {
+interface RestockSheet {
+  type: "restock-confirm" | "restock-detail"
+  taskId: string
+  action?: "mark" | "reverse"
+}
+interface PersonSheet {
+  type: "person"
+  personId: string
+}
+interface AccessRequestSheet {
+  type: "access-request"
+  requestId: string
+}
+type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalSheet | TaskSheet | EventSheet | SettingsSheet | ProblemSheet | RestockSheet | PersonSheet | AccessRequestSheet | {
   type: "pick" | "notifications" | "requests" | "forgot" | "biometric"
 } | TechnicalSheet | InventorySheet | null
 
@@ -91,6 +104,85 @@ const adminNav = [
   { id: "machines", icon: "machine", label: "Machines" },
   { id: "inventory", icon: "box", label: "Inventory" },
   { id: "more", icon: "more", label: "More" },
+]
+
+interface RestockTaskData {
+  id: string
+  item: string
+  quantity: number
+  assigned: string
+  status: "Suggested" | "Approved" | "In progress"
+  record: string
+  restocked: boolean
+  activity: { text: string meta: string }[]
+}
+
+const initialRestockTasks: RestockTaskData[] = [
+  {
+    id: "b099",
+    item: "Nitrile Coated Work Gloves",
+    quantity: 12,
+    assigned: "Bob Kamble",
+    status: "Approved",
+    record: "12 units by Super Admin · Today 14:18",
+    restocked: true,
+    activity: [
+      {
+        text: "12 units restocked",
+        meta: "Super Admin · Today 14:18 · Resulting stock 16",
+      },
+    ],
+  },
+  {
+    id: "8bc8",
+    item: "Insulated Pliers 200mm",
+    quantity: 22,
+    assigned: "Marek Dolan",
+    status: "Approved",
+    record: "Not restocked yet",
+    restocked: false,
+    activity: [],
+  },
+  {
+    id: "bc20",
+    item: "MCB 16A C-Curve",
+    quantity: 8,
+    assigned: "Priya Nair",
+    status: "In progress",
+    record: "Not restocked yet",
+    restocked: false,
+    activity: [],
+  },
+  {
+    id: "b4a2",
+    item: "Hex Nut M8 (200)",
+    quantity: 24,
+    assigned: "Bob Kamble",
+    status: "Suggested",
+    record: "Not restocked yet",
+    restocked: false,
+    activity: [],
+  },
+  {
+    id: "24f4",
+    item: "Unnamed item",
+    quantity: 12,
+    assigned: "",
+    status: "Suggested",
+    record: "Not restocked yet",
+    restocked: false,
+    activity: [],
+  },
+  {
+    id: "7724",
+    item: "Unnamed item",
+    quantity: 8,
+    assigned: "",
+    status: "Suggested",
+    record: "Not restocked yet",
+    restocked: false,
+    activity: [],
+  },
 ]
 const auditorNav = [
   { id: "home", icon: "grid", label: "Overview" },
@@ -177,6 +269,10 @@ export default function App() {
   const [problemType, setProblemType] = useState("Equipment issue")
   const [problemTitle, setProblemTitle] = useState("")
   const [inventoryView, setInventoryView] = useState("Stock")
+  const [restockFilter, setRestockFilter] = useState("Suggested")
+  const [restockTasks, setRestockTasks] = useState(initialRestockTasks)
+  const [peopleView, setPeopleView] = useState("Users")
+  const [referenceView, setReferenceView] = useState("Suppliers")
   const [notificationPrefs, setNotificationPrefs] = useState({
     returns: true,
     reservations: true,
@@ -245,7 +341,14 @@ export default function App() {
       const destination =
         nav.some((tab) => tab.id === route) ||
         route === "profile" ||
-        (isAdmin && ["places", "reports"].includes(route))
+        (isAdmin &&
+          [
+            "places",
+            "reports",
+            "replenishment",
+            "people",
+            "reference",
+          ].includes(route))
           ? route
           : "home"
       setPage(destination)
@@ -840,10 +943,7 @@ export default function App() {
               <span className="held-icon">
                 <Icon name="tools" />
               </span>
-              <span>
-                <strong>{current.length}</strong>
-                <small>Currently held</small>
-              </span>
+              <strong>{current.length} Currently held</strong>
               <Icon name="chevron" />
             </button>
             <div className="employee-supporting-metrics">
@@ -1499,6 +1599,10 @@ export default function App() {
             <span>3 approvals</span>
             <span>1 stockout</span>
             <span>1 expiry</span>
+            <button onClick={() => navigate("replenishment")}>
+              Replenishment tasks pending
+              <Icon name="arrow" />
+            </button>
           </div>
         </section>
         <button className="attention-row" onClick={() => navigate("approvals")}>
@@ -1964,6 +2068,19 @@ export default function App() {
             <strong>1</strong>
           </div>
         </div>
+        <button
+          className="inventory-replenishment-row"
+          onClick={() => navigate("replenishment")}
+        >
+          <span className="more-row-icon">
+            <Icon name="return" />
+          </span>
+          <span>
+            <strong>Replenishment</strong>
+            <small>3 tasks to restock</small>
+          </span>
+          <Icon name="arrow" />
+        </button>
         <div className="inventory-list">
           {filteredItems.map((item) => {
             const target = targetFor(item)
@@ -2183,6 +2300,230 @@ export default function App() {
     )
   }
 
+  function replenishmentPage() {
+    const filtered = restockTasks.filter(
+      (task) => task.status === restockFilter,
+    )
+    return (
+      <>
+        <PageTitle
+          title="Replenishment"
+          subtitle="Suggested and approved refill tasks."
+        />
+        <Segments
+          options={["Suggested", "Approved", "In progress"]}
+          value={restockFilter}
+          onChange={setRestockFilter}
+        />
+        <div className="restock-list">
+          {filtered.map((task) => (
+            <article className="restock-card" key={task.id}>
+              <button
+                className="restock-card-main"
+                onClick={() =>
+                  setSheet({ type: "restock-detail", taskId: task.id })
+                }
+              >
+                <span className="restock-card-heading">
+                  <strong>{task.item}</strong>
+                  <b>× {task.quantity}</b>
+                </span>
+                <span
+                  className={`restock-assignee ${
+                    task.assigned ? "" : "unassigned"
+                  }`}
+                >
+                  {task.assigned || "Unassigned"}
+                </span>
+                <span className="restock-record">{task.record}</span>
+                <small>#{task.id}</small>
+              </button>
+              <div className="restock-card-foot">
+                <Badge
+                  tone={
+                    task.status === "Approved"
+                      ? "blue"
+                      : task.status === "In progress"
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {task.status}
+                </Badge>
+                <button
+                  className={task.restocked ? "restock-reverse" : "text-action"}
+                  onClick={() =>
+                    setSheet({
+                      type: "restock-confirm",
+                      taskId: task.id,
+                      action: task.restocked ? "reverse" : "mark",
+                    })
+                  }
+                >
+                  {task.restocked ? "Reverse restock" : "Mark restocked"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  function peoplePage() {
+    const people = [
+      {
+        id: "alice",
+        name: "Alice Worker",
+        email: "alice@iovend.com",
+      },
+      {
+        id: "bob",
+        name: "Bob Supervisor",
+        email: "bob@iovend.com",
+      },
+      {
+        id: "demo",
+        name: "Demo Worker",
+        email: "worker@iovend.com",
+      },
+    ]
+    const requests = [
+      {
+        id: "access-1",
+        name: "Ravi Shah",
+        role: "Maintenance Technician",
+        access: "All Facility A machines",
+      },
+      {
+        id: "access-2",
+        name: "Leena Patel",
+        role: "Line Operator",
+        access: "North Tool Crib",
+      },
+    ]
+    return (
+      <>
+        <PageTitle
+          title="People & Access"
+          subtitle="Review users, credentials, and access requests."
+        />
+        <Segments
+          options={["Users", "Access requests"]}
+          value={peopleView}
+          onChange={setPeopleView}
+        />
+        <p className="people-summary">9 active · 0 suspended</p>
+        <div className="directory-list">
+          {peopleView === "Users"
+            ? people.map((person) => (
+                <button
+                  className="directory-row"
+                  key={person.id}
+                  onClick={() =>
+                    setSheet({ type: "person", personId: person.id })
+                  }
+                >
+                  <span className="directory-avatar">
+                    {person.name
+                      .split(" ")
+                      .map((part) => part[0])
+                      .join("")}
+                  </span>
+                  <span className="row-main">
+                    <strong>{person.name}</strong>
+                    <small>{person.email}</small>
+                    <span className="directory-meta">
+                      Role not set · Department Not set · Badge · All machines
+                    </span>
+                  </span>
+                  <Badge tone="success">Active</Badge>
+                </button>
+              ))
+            : requests.map((request) => (
+                <article className="access-request-row" key={request.id}>
+                  <div>
+                    <strong>{request.name}</strong>
+                    <small>
+                      {request.role} · {request.access}
+                    </small>
+                  </div>
+                  <div>
+                    <Badge tone="warning">Pending</Badge>
+                    <button
+                      className="text-action"
+                      onClick={() =>
+                        setSheet({
+                          type: "access-request",
+                          requestId: request.id,
+                        })
+                      }
+                    >
+                      Review
+                    </button>
+                  </div>
+                </article>
+              ))}
+        </div>
+      </>
+    )
+  }
+
+  function referencePage() {
+    const suppliers = [
+      ["3M India", "supply@3m.in"],
+      ["Bosch Industrial", "tools.in@bosch.com"],
+      ["Honeywell Safety", "safety.in@honeywell.com"],
+      ["Legrand Electrical", "care.in@legrand.com"],
+      ["Schneider Electric India", "orders@se.com"],
+      ["SKF India", "mro@skf.com"],
+      ["Stanley Black & Decker", "orders@stanleytools.in"],
+    ]
+    const costCenters = [
+      ["CC-ASSY", "Assembly Line Operations", "Priya Nair"],
+      ["CC-QA", "Quality and Safety", "Priya Nair"],
+      ["CC-MAINT", "Maintenance - Plant 1", "Marek Dolan"],
+      ["CC-QUALITY", "No owner", ""],
+    ]
+    return (
+      <>
+        <PageTitle
+          title="Suppliers & Cost Centers"
+          subtitle="View purchasing and allocation reference data."
+        />
+        <Segments
+          options={["Suppliers", "Cost centers"]}
+          value={referenceView}
+          onChange={setReferenceView}
+        />
+        <div className="reference-list">
+          {referenceView === "Suppliers"
+            ? suppliers.map(([name, email]) => (
+                <div className="reference-row" key={name}>
+                  <span className="more-row-icon">
+                    <Icon name="box" />
+                  </span>
+                  <span className="row-main">
+                    <strong>{name}</strong>
+                    <small>{email}</small>
+                  </span>
+                  <span className="reference-note">Lead time not set</span>
+                </div>
+              ))
+            : costCenters.map(([code, name, owner]) => (
+                <div className="reference-row cost-center-row" key={code}>
+                  <span className="row-main">
+                    <strong>{code}</strong>
+                    <small>{name}</small>
+                  </span>
+                  <span className="reference-note">{owner || "No owner"}</span>
+                </div>
+              ))}
+        </div>
+      </>
+    )
+  }
+
   function morePage() {
     const rows = [
       {
@@ -2192,22 +2533,22 @@ export default function App() {
         onClick: () => navigate("reports"),
       },
       {
+        icon: "return",
+        title: "Replenishment",
+        text: "Suggested and approved refill tasks",
+        onClick: () => navigate("replenishment"),
+      },
+      {
         icon: "user",
-        title: "Profile",
-        text: "Identity, department, and access",
-        onClick: () => navigate("profile"),
+        title: "People & Access",
+        text: "Users, credentials, and access reviews",
+        onClick: () => navigate("people"),
       },
       {
-        icon: "bell",
-        title: "Notifications",
-        text: "Operational alerts and updates",
-        onClick: () => setSheet({ type: "notifications" }),
-      },
-      {
-        icon: "shield",
-        title: "Security",
-        text: "RFID, PIN, and biometric access",
-        onClick: () => setSheet({ type: "security" }),
+        icon: "grid",
+        title: "Suppliers & Cost Centers",
+        text: "View purchasing reference data",
+        onClick: () => navigate("reference"),
       },
     ]
 
@@ -2230,19 +2571,6 @@ export default function App() {
               <Icon name="chevron" />
             </button>
           ))}
-          <button
-            className="more-row more-signout"
-            onClick={() => setSignoutConfirm(true)}
-          >
-            <span className="more-row-icon">
-              <Icon name="logout" />
-            </span>
-            <span className="row-main">
-              <strong>Sign out</strong>
-              <small>End this secure session</small>
-            </span>
-            <Icon name="chevron" />
-          </button>
         </div>
       </>
     )
@@ -2275,7 +2603,7 @@ export default function App() {
               <strong>{user!.id}</strong>
             </div>
             <div>
-              <span>RFID CARD</span>
+              <span>CREDENTIAL ID</span>
               <strong>{user!.rfid}</strong>
             </div>
           </div>
@@ -2292,7 +2620,7 @@ export default function App() {
                 }}
               />
               <Icon name="camera" />
-              {profilePhoto ? "Change photo" : "Add profile photo"}
+              Change picture
             </label>
             {profilePhoto && (
               <button
@@ -2302,7 +2630,7 @@ export default function App() {
                   notify("Profile photo removed.")
                 }}
               >
-                Remove
+                Remove picture
               </button>
             )}
           </div>
@@ -2333,7 +2661,7 @@ export default function App() {
             <strong>{user!.shift}</strong>
           </div>
           <div>
-            <span>Operational role</span>
+            <span>Role</span>
             <strong>{user!.role}</strong>
           </div>
         </section>
@@ -2390,7 +2718,7 @@ export default function App() {
           <button
             className="settings-link"
             onClick={() => {
-              setProblemType("Other / General request")
+              setProblemType("General request / Other")
               setProblemTitle("Management support request")
               setSheet({ type: "problem" })
             }}
@@ -2521,6 +2849,9 @@ export default function App() {
     if (page === "places" && isAdmin) return placesPage()
     if (page === "inventory" && (isAdmin || isRestocker)) return inventoryPage()
     if (page === "reports" && (isAdmin || isAuditor)) return reportsPage()
+    if (page === "replenishment" && isAdmin) return replenishmentPage()
+    if (page === "people" && isAdmin) return peoplePage()
+    if (page === "reference" && isAdmin) return referencePage()
     if (page === "more" && isAdmin) return morePage()
     return (
       <EmptyState
@@ -2542,6 +2873,246 @@ export default function App() {
     content: ReactNode
   } | null {
     if (!sheet) return null
+    if (sheet.type === "restock-confirm") {
+      const task = restockTasks.find((entry) => entry.id === sheet.taskId)!
+      const reversing = sheet.action === "reverse"
+      return {
+        title: reversing ? "Reverse this restock?" : "Mark as restocked?",
+        eyebrow: "REPLENISHMENT CONFIRMATION",
+        content: (
+          <>
+            <p className="sheet-description">
+              {reversing
+                ? "Stock returns to the previous figure. The original entry stays in Activity."
+                : `Stock will increase by ${task.quantity}. A restock transaction is recorded under your name.`}
+            </p>
+            <div className="detail-table">
+              <div>
+                <span>Item</span>
+                <strong>{task.item}</strong>
+              </div>
+              <div>
+                <span>Quantity</span>
+                <strong>× {task.quantity}</strong>
+              </div>
+            </div>
+            <Button
+              variant={reversing ? "danger" : "primary"}
+              onClick={() => {
+                const time = new Date().toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                })
+                setRestockTasks((currentTasks) =>
+                  currentTasks.map((entry) =>
+                    entry.id === task.id
+                      ? reversing
+                        ? {
+                            ...entry,
+                            restocked: false,
+                            record: "Not restocked yet",
+                            activity: [
+                              ...entry.activity,
+                              {
+                                text: `${entry.quantity} unit restock reversed`,
+                                meta: `You · Today ${time} · Resulting stock returned`,
+                              },
+                            ],
+                          }
+                        : {
+                            ...entry,
+                            restocked: true,
+                            record: `${entry.quantity} units by you · Today ${time}`,
+                            activity: [
+                              ...entry.activity,
+                              {
+                                text: `${entry.quantity} units restocked`,
+                                meta: `You · Today ${time} · Resulting stock increased`,
+                              },
+                            ],
+                          }
+                      : entry,
+                  ),
+                )
+                if (reversing) {
+                  setSheet({ type: "restock-detail", taskId: task.id })
+                } else {
+                  setSheet(null)
+                  notify(`${task.quantity} units marked as restocked.`)
+                }
+              }}
+            >
+              {reversing ? "Reverse restock" : "Confirm restock"}
+            </Button>
+            <Button variant="ghost" onClick={() => setSheet(null)}>
+              Cancel
+            </Button>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "restock-detail") {
+      const task = restockTasks.find((entry) => entry.id === sheet.taskId)!
+      return {
+        title: task.item,
+        eyebrow: `REPLENISHMENT · #${task.id}`,
+        content: (
+          <>
+            <div className="detail-table">
+              <div>
+                <span>Quantity</span>
+                <strong>× {task.quantity}</strong>
+              </div>
+              <div>
+                <span>Assigned to</span>
+                <strong>{task.assigned || "Unassigned"}</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong>{task.status}</strong>
+              </div>
+              <div>
+                <span>Restock record</span>
+                <strong>{task.record}</strong>
+              </div>
+            </div>
+            <SectionTitle>Activity</SectionTitle>
+            <div className="restock-activity">
+              {task.activity.length ? (
+                task.activity.map((entry, index) => (
+                  <div key={`${entry.text}-${index}`}>
+                    <span className="timeline-icon">
+                      <Icon
+                        name={
+                          entry.text.includes("reversed") ? "return" : "check"
+                        }
+                      />
+                    </span>
+                    <span>
+                      <strong>{entry.text}</strong>
+                      <small>{entry.meta}</small>
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="sheet-description">No restock activity yet.</p>
+              )}
+            </div>
+            <Button
+              variant={task.restocked ? "danger" : "primary"}
+              onClick={() =>
+                setSheet({
+                  type: "restock-confirm",
+                  taskId: task.id,
+                  action: task.restocked ? "reverse" : "mark",
+                })
+              }
+            >
+              {task.restocked ? "Reverse restock" : "Mark restocked"}
+            </Button>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "person") {
+      const person = {
+        alice: ["Alice Worker", "alice@iovend.com"],
+        bob: ["Bob Supervisor", "bob@iovend.com"],
+        demo: ["Demo Worker", "worker@iovend.com"],
+      }[sheet.personId] || ["User", ""]
+      return {
+        title: person[0],
+        eyebrow: "READ-ONLY USER",
+        content: (
+          <>
+            <div className="detail-table">
+              <div>
+                <span>Email</span>
+                <strong>{person[1]}</strong>
+              </div>
+              <div>
+                <span>Role</span>
+                <strong>Role not set</strong>
+              </div>
+              <div>
+                <span>Department</span>
+                <strong>Not set</strong>
+              </div>
+              <div>
+                <span>Credential</span>
+                <strong>Badge</strong>
+              </div>
+              <div>
+                <span>Machines</span>
+                <strong>All</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong>Active</strong>
+              </div>
+            </div>
+            <div className="info-block">
+              <Icon name="eye" />
+              <p>This mobile view is read-only.</p>
+            </div>
+          </>
+        ),
+      }
+    }
+    if (sheet.type === "access-request") {
+      const request =
+        sheet.requestId === "access-1"
+          ? {
+              name: "Ravi Shah",
+              role: "Maintenance Technician",
+              access: "All Facility A machines",
+            }
+          : {
+              name: "Leena Patel",
+              role: "Line Operator",
+              access: "North Tool Crib",
+            }
+      return {
+        title: "Review access request",
+        eyebrow: "PENDING ACCESS",
+        content: (
+          <>
+            <div className="detail-table">
+              <div>
+                <span>Requester</span>
+                <strong>{request.name}</strong>
+              </div>
+              <div>
+                <span>Role</span>
+                <strong>{request.role}</strong>
+              </div>
+              <div>
+                <span>Requested access</span>
+                <strong>{request.access}</strong>
+              </div>
+            </div>
+            <Button
+              onClick={() => {
+                setSheet(null)
+                notify(`${request.name} access approved.`)
+              }}
+            >
+              Approve
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setSheet(null)
+                notify(`${request.name} access rejected.`)
+              }}
+            >
+              Reject
+            </Button>
+          </>
+        ),
+      }
+    }
     if (sheet.type === "forgot")
       return {
         title: "Let’s get you back in.",
@@ -2606,10 +3177,10 @@ export default function App() {
                 <option>RFID or access issue</option>
                 <option>Kiosk or machine issue</option>
                 <option>Incorrect availability</option>
-                <option>Other / General request</option>
+                <option>General request / Other</option>
               </select>
             </label>
-            {problemType === "Other / General request" && (
+            {problemType === "General request / Other" && (
               <label className="field">
                 <span>Custom title</span>
                 <input
@@ -2640,7 +3211,7 @@ export default function App() {
               disabled={
                 offline ||
                 problemNote.trim().length < 8 ||
-                (problemType === "Other / General request" &&
+                (problemType === "General request / Other" &&
                   !problemTitle.trim())
               }
               onClick={() => {
@@ -4413,7 +4984,7 @@ export default function App() {
                 {renderPage()}
               </div>
             </main>
-            {employee && page === "find" && (
+            {employee && page === "find" && myPicks.length > 0 && (
               <button
                 className="find-pick-bar"
                 onClick={() => navigate("pick")}
@@ -4425,7 +4996,12 @@ export default function App() {
                   <strong>Your Pick List</strong>
                   <small>
                     {myPicks.reduce((total, item) => total + item.quantity, 0)}{" "}
-                    items selected
+                    {myPicks.reduce(
+                      (total, item) => total + item.quantity,
+                      0,
+                    ) === 1
+                      ? "item selected"
+                      : "items selected"}
                   </small>
                 </span>
                 <span className="find-pick-count">
@@ -4438,23 +5014,35 @@ export default function App() {
               className={`bottom-dock ${isAdmin ? "admin-dock" : ""}`}
               aria-label="Primary navigation"
             >
-              {nav.map((tab) => (
-                <button
-                  key={tab.id}
-                  className={page === tab.id ? "active" : ""}
-                  aria-current={page === tab.id ? "page" : undefined}
-                  aria-label={tab.label}
-                  onClick={() => navigate(tab.id)}
-                >
-                  <span className="dock-icon">
-                    <Icon name={tab.icon} />
-                    {tab.id === "approvals" && pending.length > 0 && (
-                      <span className="dock-badge">{pending.length}</span>
-                    )}
-                  </span>
-                  <span>{tab.label}</span>
-                </button>
-              ))}
+              {nav.map((tab) => {
+                const active =
+                  page === tab.id ||
+                  (isAdmin &&
+                    tab.id === "more" &&
+                    [
+                      "reports",
+                      "replenishment",
+                      "people",
+                      "reference",
+                    ].includes(page))
+                return (
+                  <button
+                    key={tab.id}
+                    className={active ? "active" : ""}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={tab.label}
+                    onClick={() => navigate(tab.id)}
+                  >
+                    <span className="dock-icon">
+                      <Icon name={tab.icon} />
+                      {tab.id === "approvals" && pending.length > 0 && (
+                        <span className="dock-badge">{pending.length}</span>
+                      )}
+                    </span>
+                    <span>{tab.label}</span>
+                  </button>
+                )
+              })}
             </nav>
           </>
         )}

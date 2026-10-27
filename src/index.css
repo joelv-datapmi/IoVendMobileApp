@@ -3628,3 +3628,471 @@ small,
     justify-content: flex-end;
   }
 }
+
+/* Credit-limited delta: targeted spacing and new admin content only. */
+.bottom-dock,
+.bottom-dock.admin-dock {
+  justify-content: space-between;
+}
+
+.bottom-dock > button,
+.bottom-dock.admin-dock > button,
+.bottom-dock > button.active,
+.bottom-dock.admin-dock > button.active {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: visible;
+}
+
+.bottom-dock > button.active,
+.bottom-dock.admin-dock > button.active {
+  margin-inline: 2px;
+}
+
+.page-find {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+.mobile-shell:has(.find-pick-bar) .page-find {
+  padding-bottom: calc(184px + env(safe-area-inset-bottom));
+}
+
+.employee-focus {
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.employee-held-primary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  color: var(--text-primary);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.employee-held-primary .held-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: var(--brand-deep-blue);
+  border-radius: 12px;
+  background: #edf2f7;
+}
+
+.employee-held-primary .held-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.employee-held-primary > strong {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.employee-held-primary > .icon {
+  width: 18px;
+  height: 18px;
+  color: #7b8897;
+}
+
+.employee-supporting-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.employee-supporting-metrics > button {
+  min-width: 0;
+  padding: 16px;
+  text-align: left;
+  border-right: 1px solid var(--line);
+}
+
+.employee-supporting-metrics > button:last-child {
+  border-right: 0;
+}
+
+.employee-supporting-metrics strong,
+.employee-supporting-metrics span {
+  display: block;
+}
+
+.employee-supporting-metrics strong {
+  color: var(--text-primary);
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.employee-supporting-metrics span {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.page-inventory {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+.page-inventory .segments {
+  margin-bottom: 20px;
+}
+
+.page-inventory .search-box {
+  height: 48px;
+  margin-bottom: 20px;
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.page-inventory .inventory-summary {
+  gap: 0;
+  margin-bottom: 20px;
+  padding: 16px;
+}
+
+.page-inventory .inventory-summary > div {
+  align-items: flex-start;
+  padding: 0 16px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.page-inventory .inventory-summary > div:first-child {
+  padding-left: 0;
+}
+
+.page-inventory .inventory-summary > div:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.page-inventory .inventory-summary strong {
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.page-inventory .inventory-summary span {
+  min-height: 0;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.inventory-replenishment-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  text-align: left;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 64, 121, .06);
+}
+
+.inventory-replenishment-row > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.inventory-replenishment-row strong,
+.inventory-replenishment-row small {
+  display: block;
+}
+
+.inventory-replenishment-row strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.inventory-replenishment-row small {
+  margin-top: 3px;
+  color: var(--text-secondary);
+}
+
+.inventory-replenishment-row > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--brand-deep-blue);
+}
+
+.attention-breakdown button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 6px 9px;
+  color: #fff;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .11);
+  font-size: 12px;
+}
+
+.attention-breakdown button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.restock-list,
+.directory-list,
+.reference-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.restock-card,
+.directory-row,
+.access-request-row,
+.reference-row {
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 64, 121, .06);
+}
+
+.restock-card {
+  overflow: hidden;
+}
+
+.restock-card-main {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+}
+
+.restock-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.restock-card-heading strong {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.restock-card-heading b {
+  flex-shrink: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.restock-assignee,
+.restock-record,
+.restock-card-main small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.restock-assignee.unassigned {
+  color: #87919c;
+}
+
+.restock-card-main small {
+  color: #929ba5;
+}
+
+.restock-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.restock-reverse {
+  min-height: 36px;
+  color: #d64545;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.restock-activity {
+  margin-bottom: 20px;
+}
+
+.restock-activity > div {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.restock-activity strong,
+.restock-activity small {
+  display: block;
+}
+
+.restock-activity small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.people-summary {
+  margin: -4px 0 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.directory-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+}
+
+.directory-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: var(--brand-deep-blue);
+  border-radius: 50%;
+  background: #edf2f7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.directory-row strong,
+.directory-row small,
+.directory-meta {
+  display: block;
+}
+
+.directory-row strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.directory-row small,
+.directory-meta {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.directory-meta {
+  margin-top: 7px;
+}
+
+.access-request-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+}
+
+.access-request-row > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.access-request-row strong,
+.access-request-row small {
+  display: block;
+}
+
+.access-request-row strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.access-request-row small {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.access-request-row > div:last-child {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reference-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 14px 16px;
+}
+
+.reference-row strong,
+.reference-row small {
+  display: block;
+}
+
+.reference-row strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.reference-row small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.reference-note {
+  max-width: 92px;
+  color: #7e8995;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.cost-center-row {
+  align-items: flex-start;
+}
+
+@media (max-width: 360px) {
+  .employee-supporting-metrics > button {
+    padding: 16px 10px;
+  }
+
+  .page-inventory .inventory-summary > div {
+    padding-inline: 10px;
+  }
+
+  .directory-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .directory-row .badge {
+    margin-left: 52px;
+  }
+}
