@@ -94,7 +94,7 @@ type Sheet = ItemSheet | MachineSheet | AccessSheet | ReturnSheet | ApprovalShee
 const employeeNav = [
   { id: "home", icon: "home", label: "Home" },
   { id: "find", icon: "search", label: "Find" },
-  { id: "equipment", icon: "tools", label: "My equipment" },
+  { id: "equipment", icon: "tools", label: "Equipment" },
   { id: "activity", icon: "activity", label: "Activity" },
   { id: "pick", icon: "list", label: "Pick List" },
 ]
@@ -268,7 +268,6 @@ export default function App() {
   const [problemNote, setProblemNote] = useState("")
   const [problemType, setProblemType] = useState("Equipment issue")
   const [problemTitle, setProblemTitle] = useState("")
-  const [inventoryView, setInventoryView] = useState("Stock")
   const [restockFilter, setRestockFilter] = useState("Suggested")
   const [restockTasks, setRestockTasks] = useState(initialRestockTasks)
   const [peopleView, setPeopleView] = useState("Users")
@@ -345,6 +344,7 @@ export default function App() {
           [
             "places",
             "reports",
+            "items",
             "replenishment",
             "people",
             "reference",
@@ -889,16 +889,27 @@ export default function App() {
           </span>
         </div>
         {!!due.length && (
-          <section className="return-reminder priority-reminder">
-            <div className="reminder-icon">
-              <Icon name="clock" />
+          <section className="return-due-card">
+            <div className="return-due-heading">
+              <div>
+                <span className="return-due-clock">
+                  <Icon name="clock" />
+                </span>
+                <h3>Return due today</h3>
+              </div>
+              <span className="return-due-time">14:00</span>
             </div>
-            <div>
-              <h3>Return due today</h3>
-              <p>{itemById(due[0].itemId).name} · 14:00</p>
+            <div className="return-due-item">
+              <div className="return-due-thumb">
+                <ItemImage item={itemById("wrench")} />
+              </div>
+              <div>
+                <strong>Digital Torque Wrench</strong>
+                <span>TL-0241 · VM-A1-004</span>
+              </div>
             </div>
             <button
-              className="reminder-action"
+              className="return-due-action"
               onClick={() => {
                 navigate("equipment")
                 setEquipmentTab("Due")
@@ -1579,6 +1590,9 @@ export default function App() {
       (machine) => machine.status === "Online",
     ).length
     const stockouts = items.filter((item) => item.stock === 0).length
+    const replenishmentPending = restockTasks.filter(
+      (task) => !task.restocked,
+    ).length
     return (
       <>
         <div className="greeting">
@@ -1591,18 +1605,9 @@ export default function App() {
           <div className="admin-attention-heading">
             <div>
               <h2>Needs your attention</h2>
-              <p>Three decisions and two stock actions.</p>
+              <p>Oldest approval waiting 42 min</p>
             </div>
             <strong>5</strong>
-          </div>
-          <div className="attention-breakdown">
-            <span>3 approvals</span>
-            <span>1 stockout</span>
-            <span>1 expiry</span>
-            <button onClick={() => navigate("replenishment")}>
-              Replenishment tasks pending
-              <Icon name="arrow" />
-            </button>
           </div>
         </section>
         <button className="attention-row" onClick={() => navigate("approvals")}>
@@ -1632,6 +1637,19 @@ export default function App() {
           <div>
             <h3>1 item near expiry</h3>
             <p>Consumable batch expires within 30 days</p>
+          </div>
+          <Icon name="arrow" />
+        </button>
+        <button
+          className="attention-row"
+          onClick={() => navigate("replenishment")}
+        >
+          <div className="attention-icon">
+            <Icon name="return" />
+          </div>
+          <div>
+            <h3>{replenishmentPending} replenishment tasks to restock</h3>
+            <p>Suggested and approved refills</p>
           </div>
           <Icon name="arrow" />
         </button>
@@ -2021,29 +2039,12 @@ export default function App() {
           .toLowerCase()
           .includes(query.toLowerCase()),
     )
-    const heading = (
+    return (
       <>
         <PageTitle
           title="Inventory"
-          subtitle="Stock position, replenishment, and catalogue definitions."
+          subtitle="Stock position, replenishment, and discrepancies."
         />
-        <Segments
-          options={["Stock", "Catalogue"]}
-          value={inventoryView}
-          onChange={setInventoryView}
-        />
-      </>
-    )
-    if (inventoryView === "Catalogue")
-      return (
-        <>
-          {heading}
-          {itemsPage(true)}
-        </>
-      )
-    return (
-      <>
-        {heading}
         <Search
           value={query}
           onChange={setQuery}
@@ -2533,6 +2534,12 @@ export default function App() {
         onClick: () => navigate("reports"),
       },
       {
+        icon: "box",
+        title: "Items",
+        text: "Catalogue definitions and access policies",
+        onClick: () => navigate("items"),
+      },
+      {
         icon: "return",
         title: "Replenishment",
         text: "Suggested and approved refill tasks",
@@ -2556,7 +2563,7 @@ export default function App() {
       <>
         <PageTitle
           title="More"
-          subtitle="Reports, account settings, and support."
+          subtitle="Reports, catalogue, and administration."
         />
         <div className="more-list">
           {rows.map((row) => (
@@ -2847,6 +2854,7 @@ export default function App() {
         </>
       )
     if (page === "places" && isAdmin) return placesPage()
+    if (page === "items" && isAdmin) return itemsPage()
     if (page === "inventory" && (isAdmin || isRestocker)) return inventoryPage()
     if (page === "reports" && (isAdmin || isAuditor)) return reportsPage()
     if (page === "replenishment" && isAdmin) return replenishmentPage()
@@ -5021,6 +5029,7 @@ export default function App() {
                     tab.id === "more" &&
                     [
                       "reports",
+                      "items",
                       "replenishment",
                       "people",
                       "reference",

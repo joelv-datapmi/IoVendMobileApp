@@ -3632,22 +3632,65 @@ small,
 /* Credit-limited delta: targeted spacing and new admin content only. */
 .bottom-dock,
 .bottom-dock.admin-dock {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  height: 64px;
+  padding: 8px;
 }
 
 .bottom-dock > button,
-.bottom-dock.admin-dock > button,
-.bottom-dock > button.active,
-.bottom-dock.admin-dock > button.active {
+.bottom-dock.admin-dock > button {
   position: relative;
-  min-width: 0;
-  flex: 1 1 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  justify-self: center;
+  flex: none;
+  padding: 0;
   overflow: visible;
 }
 
 .bottom-dock > button.active,
 .bottom-dock.admin-dock > button.active {
-  margin-inline: 2px;
+  width: max-content;
+  min-width: max-content;
+  height: 48px;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bottom-dock:has(> button:nth-child(1).active) {
+  grid-template-columns: max-content repeat(4, minmax(0, 1fr));
+}
+
+.bottom-dock:has(> button:nth-child(2).active) {
+  grid-template-columns: minmax(0, 1fr) max-content repeat(3, minmax(0, 1fr));
+}
+
+.bottom-dock:has(> button:nth-child(3).active) {
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr)) max-content
+    repeat(2, minmax(0, 1fr));
+}
+
+.bottom-dock:has(> button:nth-child(4).active) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content minmax(0, 1fr);
+}
+
+.bottom-dock:has(> button:nth-child(5).active) {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
+}
+
+.bottom-dock > button:first-child.active {
+  justify-self: start;
+}
+
+.bottom-dock > button:last-child.active {
+  justify-self: end;
 }
 
 .page-find {
@@ -3656,6 +3699,117 @@ small,
 
 .mobile-shell:has(.find-pick-bar) .page-find {
   padding-bottom: calc(184px + env(safe-area-inset-bottom));
+}
+
+.return-due-card {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 64, 121, .06);
+}
+
+.return-due-heading,
+.return-due-heading > div,
+.return-due-item {
+  display: flex;
+  align-items: center;
+}
+
+.return-due-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.return-due-heading > div {
+  min-width: 0;
+  gap: 9px;
+}
+
+.return-due-clock {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: #b97808;
+}
+
+.return-due-clock .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.return-due-heading h3 {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.return-due-time {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  color: var(--text-secondary);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.return-due-item {
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.return-due-thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f2f4f3;
+}
+
+.return-due-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.return-due-item strong,
+.return-due-item span {
+  display: block;
+}
+
+.return-due-item strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.return-due-item span {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.return-due-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  color: #fff;
+  border-radius: 16px;
+  background: var(--brand-deep-blue);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.return-due-action .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .employee-focus {
