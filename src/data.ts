@@ -594,13 +594,13 @@ export function exportCSV(events: Event[]) {
       ],
       { type: "text/csv;charset=utf-8;" },
     ),
-    "ioVend-activity.csv",
+    "IOVend-activity.csv",
   )
 }
 
 export function exportPDF(events: Event[]) {
   const lines = [
-    "ioVend | Operational activity report",
+    "IOVend | Operational activity report",
     "Facility A - Operations",
     " ",
     ...events
@@ -637,7 +637,7 @@ export function exportPDF(events: Event[]) {
     .slice(1)
     .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
     .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
-  download(new Blob([doc], { type: "application/pdf" }), "ioVend-activity.pdf")
+  download(new Blob([doc], { type: "application/pdf" }), "IOVend-activity.pdf")
 }
 
 function download(blob: Blob, filename: string) {

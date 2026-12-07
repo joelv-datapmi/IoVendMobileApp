@@ -276,7 +276,7 @@ export default function EquipmentArt({
             fontSize="5"
             fontFamily="sans-serif"
           >
-            ioVend
+            IOVend
           </text>
           <path d="M71 173v7m81-1v7" stroke="#1A2537" strokeWidth="6" />
           <path d="m66 22 95-8" stroke="#99B4D9" strokeOpacity=".7" />

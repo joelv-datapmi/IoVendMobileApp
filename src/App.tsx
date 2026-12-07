@@ -23,8 +23,8 @@ import {
   users,
 } from "./data"
 import type { Approval, Event, Holding, Item, Store, Task, User } from "./data"
-import officialLogo from "./imports/iovend-official-logo.png"
-import onboardingHero from "./imports/iovend-onboarding-hero.webp"
+import officialLogo from "./imports/iovend-compact.png"
+import reverseLogo from "./imports/iovend-compact-reverse.png"
 
 interface ItemSheet {
   type: "item"
@@ -114,7 +114,7 @@ interface RestockTaskData {
   status: "Suggested" | "Approved" | "In progress"
   record: string
   restocked: boolean
-  activity: { text: string meta: string }[]
+  activity: { text: string; meta: string }[]
 }
 
 const initialRestockTasks: RestockTaskData[] = [
@@ -213,8 +213,8 @@ function Brand({ light = false }: { light?: boolean }) {
   return (
     <div className={`brand ${light ? "brand-light" : ""}`}>
       <img
-        src={officialLogo}
-        alt="IOVend — Smart Dispensing, Industrial Strength"
+        src={light ? reverseLogo : officialLogo}
+        alt="IOVend"
       />
     </div>
   )
@@ -2653,7 +2653,7 @@ export default function App() {
         <section className="profile-details">
           <div>
             <span>Organization</span>
-            <strong>ioVend · Facility A</strong>
+            <strong>IOVend · Facility A</strong>
           </div>
           <div>
             <span>Department</span>
@@ -2743,7 +2743,7 @@ export default function App() {
           Sign out
         </Button>
         <div className="footer-note">
-          ioVend Mobile · Version 1.0
+          IOVend Mobile · Version 1.0
           <br />
           Built for the work ahead.
         </div>
@@ -3315,7 +3315,7 @@ export default function App() {
             <div className="info-block">
               <Icon name="shield" />
               <p>
-                Your role and permissions still come from your ioVend account.
+                Your role and permissions still come from your IOVend account.
                 Biometric data remains on this device.
               </p>
             </div>
@@ -4827,7 +4827,7 @@ export default function App() {
                 </div>
                 <div>
                   <span>Organization</span>
-                  <strong>ioVend · Facility A</strong>
+                  <strong>IOVend · Facility A</strong>
                 </div>
                 <div>
                   <span>Department</span>
@@ -4857,7 +4857,7 @@ export default function App() {
         <div className="story-content">
           <span className="story-eyebrow">
             <span />
-            INDUSTRIAL INTELLIGENCE. HUMAN SIMPLICITY.
+            Industrial intelligence. Human simplicity.
           </span>
           <h1>
             The right tools.
@@ -4870,7 +4870,6 @@ export default function App() {
             Connected, authorized, and ready when you are.
           </p>
           <div className="story-machine">
-            <div className="story-orbit" />
             <EquipmentArt type="machine" />
             <div className="machine-callout callout-one">
               <span className="callout-icon">
@@ -4898,23 +4897,22 @@ export default function App() {
             <span className="footer-step">→</span>ACCESS
             <span className="footer-step">→</span>ACCOUNT
           </span>
-          <span>BUILT FOR THE WORK AHEAD.</span>
+          <span>Built for the work ahead.</span>
         </div>
       </aside>
       <div className="mobile-shell">
         {splash ? (
           <div className="splash">
-            <div className="splash-light" />
             <div className="splash-content">
-              <Brand />
-              <span className="eyebrow">SECURE MOBILE WORKSPACE</span>
+              <Brand light />
+              <span className="eyebrow">Secure mobile workspace</span>
               <h1>
                 {user ? "Preparing your access." : "Loading your workspace."}
               </h1>
               <p>
                 {user
                   ? "Loading your role, permissions, and equipment."
-                  : "Getting ioVend ready for your workday."}
+                  : "Getting IOVend ready for your workday."}
               </p>
             </div>
             <div className="splash-status" role="status">
@@ -4923,7 +4921,7 @@ export default function App() {
                 <strong>Loading workspace…</strong>
               </div>
               <span className="splash-progress" />
-              <p>ioVend keeps your operational access ready and accountable.</p>
+              <p>IOVend keeps your operational access ready and accountable.</p>
             </div>
           </div>
         ) : !user ? (
@@ -5139,10 +5137,10 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
   return (
     <main className="login-screen welcome-screen">
       <div className="welcome-brand">
-        <Brand />
+        <Brand light />
       </div>
       <div className="login-intro">
-        <span className="eyebrow">A BETTER WAY TO WORK</span>
+        <span className="eyebrow">A better way to work</span>
         <h1>
           Everything you need.
           <br />
@@ -5155,13 +5153,6 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
             <Icon name="arrow" />
           </Button>
         </section>
-        <div className="login-art">
-          <img
-            className="item-image onboarding-hero-image"
-            src={onboardingHero}
-            alt="ioVend industrial tools and personal protective equipment"
-          />
-        </div>
       </div>
     </main>
   )
