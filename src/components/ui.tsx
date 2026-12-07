@@ -158,7 +158,7 @@ export function Badge({
 }) {
   return (
     <span className={`badge badge-${tone}`}>
-      <span className="status-dot" />
+      <Icon name={{ neutral: "help", success: "check", warning: "alert", blue: "help", danger: "close" }[tone]} />
       {children}
     </span>
   )
