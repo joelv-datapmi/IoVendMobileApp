@@ -23,8 +23,8 @@ import {
   users,
 } from "./data"
 import type { Approval, Event, Holding, Item, Store, Task, User } from "./data"
-import officialLogo from "./imports/iovend-compact.png"
-import reverseLogo from "./imports/iovend-compact-reverse.png"
+import officialLogo from "./imports/iovend-official-logo.png"
+import onboardingHero from "./imports/iovend-onboarding-hero.webp"
 
 interface ItemSheet {
   type: "item"
@@ -213,8 +213,8 @@ function Brand({ light = false }: { light?: boolean }) {
   return (
     <div className={`brand ${light ? "brand-light" : ""}`}>
       <img
-        src={light ? reverseLogo : officialLogo}
-        alt="IOVend"
+        src={officialLogo}
+        alt="IOVend — Smart Dispensing, Industrial Strength"
       />
     </div>
   )
@@ -4857,7 +4857,7 @@ export default function App() {
         <div className="story-content">
           <span className="story-eyebrow">
             <span />
-            Industrial intelligence. Human simplicity.
+            INDUSTRIAL INTELLIGENCE. HUMAN SIMPLICITY.
           </span>
           <h1>
             The right tools.
@@ -4870,6 +4870,7 @@ export default function App() {
             Connected, authorized, and ready when you are.
           </p>
           <div className="story-machine">
+            <div className="story-orbit" />
             <EquipmentArt type="machine" />
             <div className="machine-callout callout-one">
               <span className="callout-icon">
@@ -4897,15 +4898,16 @@ export default function App() {
             <span className="footer-step">→</span>ACCESS
             <span className="footer-step">→</span>ACCOUNT
           </span>
-          <span>Built for the work ahead.</span>
+          <span>BUILT FOR THE WORK AHEAD.</span>
         </div>
       </aside>
       <div className="mobile-shell">
         {splash ? (
           <div className="splash">
+            <div className="splash-light" />
             <div className="splash-content">
-              <Brand light />
-              <span className="eyebrow">Secure mobile workspace</span>
+              <Brand />
+              <span className="eyebrow">SECURE MOBILE WORKSPACE</span>
               <h1>
                 {user ? "Preparing your access." : "Loading your workspace."}
               </h1>
@@ -5137,10 +5139,10 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
   return (
     <main className="login-screen welcome-screen">
       <div className="welcome-brand">
-        <Brand light />
+        <Brand />
       </div>
       <div className="login-intro">
-        <span className="eyebrow">A better way to work</span>
+        <span className="eyebrow">A BETTER WAY TO WORK</span>
         <h1>
           Everything you need.
           <br />
@@ -5153,6 +5155,13 @@ function GetStarted({ onContinue }: { onContinue: () => void }) {
             <Icon name="arrow" />
           </Button>
         </section>
+        <div className="login-art">
+          <img
+            className="item-image onboarding-hero-image"
+            src={onboardingHero}
+            alt="IOVend industrial tools and personal protective equipment"
+          />
+        </div>
       </div>
     </main>
   )
