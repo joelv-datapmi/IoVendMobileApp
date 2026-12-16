@@ -4162,84 +4162,28 @@ small,
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Visibility and navigation polish — presentation only. */
-.app-header {
-  min-height: 72px;
-  padding: 14px 20px;
-  border-bottom: 1px solid rgba(30, 64, 121, 0.08);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 4px 18px rgba(30, 64, 121, 0.05);
-}
 
-.app-header .brand,
-.login-screen:not(.welcome-screen) .login-header > .brand {
-  width: auto;
-  min-width: 0;
-  height: auto;
-  overflow: visible;
-}
-
-.app-header .brand img,
-.login-screen:not(.welcome-screen) .login-header > .brand img {
-  width: auto;
-  height: 32px;
-  object-fit: contain;
-  object-position: left center;
-}
-
-.desktop-story .brand img,
-.splash-content > .brand img,
-.welcome-brand .brand img {
-  height: 56px;
-}
-
-.header-actions {
-  gap: 8px;
-}
-
-.header-actions .icon-button,
-.header-actions .avatar {
-  width: 44px;
-  height: 44px;
-  border-color: rgba(30, 64, 121, 0.1);
-  box-shadow: 0 2px 8px rgba(30, 64, 121, 0.06);
-}
-
-.mobile-shell,
-.app-scroll {
-  background: var(--bg-app);
-}
-
-.surface,
-.employee-overview,
-.profile-card,
-.place-card,
-.item-definition-card,
-.inventory-card,
-.admin-attention-focus,
-.admin-operational-strip,
-.more-list,
-.stat-card,
-.pick-card {
-  border: 1px solid rgba(30, 64, 121, 0.08);
-  box-shadow: 0 5px 18px rgba(30, 64, 121, 0.06);
-}
-
+/* Shared bottom navigation treatment. Visual only; items and behavior are unchanged. */
 .bottom-dock,
 .bottom-dock.admin-dock {
   position: absolute;
-  right: 12px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  left: 12px;
+  z-index: 20;
+  right: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 14px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   height: 72px;
-  padding: 7px;
+  padding: 8px;
   border: 1px solid rgba(30, 64, 121, 0.1);
-  border-radius: var(--radius-lg);
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 10px 30px rgba(30, 64, 121, 0.14);
+  box-shadow: 0 12px 32px rgba(30, 64, 121, 0.16);
+}
+
+.bottom-dock::before {
+  display: none;
 }
 
 .bottom-dock > button,
@@ -4247,15 +4191,16 @@ small,
   position: relative;
   width: 100%;
   min-width: 0;
-  height: 58px;
+  height: 56px;
   margin: 0;
-  padding: 5px 2px;
+  padding: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 3px;
   color: var(--text-secondary);
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 500;
   transition: color 180ms ease-out, background-color 180ms ease-out, transform 180ms ease-out;
@@ -4263,9 +4208,8 @@ small,
 
 .bottom-dock > button > span:last-child,
 .bottom-dock.admin-dock > button > span:last-child {
-  display: block;
-  max-width: 100%;
-  color: inherit;
+  display: none;
+  max-width: 76px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4275,58 +4219,85 @@ small,
 .bottom-dock.admin-dock .dock-icon {
   width: 24px;
   height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   color: inherit;
+  background: transparent;
+}
+
+.bottom-dock .dock-icon > .icon,
+.bottom-dock.admin-dock .dock-icon > .icon {
+  width: 24px;
+  height: 24px;
 }
 
 .bottom-dock > button.active,
 .bottom-dock.admin-dock > button.active {
   width: 100%;
   min-width: 0;
-  height: 58px;
+  height: 56px;
   margin: 0;
-  padding: 5px 2px;
-  color: var(--iov-navy);
-  background: var(--tech-blue-soft);
+  padding: 0 6px;
+  color: var(--text-on-dark);
+  background: var(--iov-navy);
+  border-radius: 8px;
   font-weight: 600;
+  box-shadow: 0 6px 16px rgba(30, 64, 121, 0.2);
 }
 
-.bottom-dock > button.active::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 24px;
-  height: 3px;
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  background: var(--iov-navy);
-  transform: translateX(-50%);
+.bottom-dock > button.active > span:last-child,
+.bottom-dock.admin-dock > button.active > span:last-child {
+  display: block;
+  color: var(--text-on-dark);
+}
+
+.bottom-dock > button.active .dock-icon,
+.bottom-dock.admin-dock > button.active .dock-icon {
+  color: var(--text-on-dark);
+  background: transparent;
+  box-shadow: none;
 }
 
 .bottom-dock > button:active {
   transform: scale(0.96);
 }
 
+.dock-badge {
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  color: var(--text-on-dark);
+  background: var(--error);
+  border: 2px solid var(--surface);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
 .page-content,
 .mobile-shell:has(.admin-dock) .page-content {
-  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  padding-bottom: calc(118px + env(safe-area-inset-bottom));
 }
 
 @media (max-width: 359px) {
-  .app-header .brand img,
-  .login-screen:not(.welcome-screen) .login-header > .brand img {
-    height: 29px;
-  }
-
   .bottom-dock,
   .bottom-dock.admin-dock {
     right: 8px;
     left: 8px;
     gap: 1px;
-    padding-inline: 5px;
+    padding-inline: 6px;
   }
 
-  .bottom-dock > button,
-  .bottom-dock.admin-dock > button {
+  .bottom-dock > button.active,
+  .bottom-dock.admin-dock > button.active {
+    padding-inline: 3px;
+  }
+
+  .bottom-dock > button.active > span:last-child,
+  .bottom-dock.admin-dock > button.active > span:last-child {
+    max-width: 58px;
     font-size: 11px;
   }
 }
